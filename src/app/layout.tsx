@@ -11,7 +11,7 @@ export default function RootLayout({
   return (
     <html lang="ar" dir="rtl" suppressHydrationWarning>
       <head>
-        <title>Fleet360 - Trans Gas / TAQA ARABIA</title>
+        <title>TAQA 360 - Trans Gas / TAQA ARABIA</title>
 
         {/* إعدادات الشاشة والهاتف لتطبيق الـ APK */}
         <meta
@@ -19,8 +19,8 @@ export default function RootLayout({
           content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=0, viewport-fit=cover"
         />
         <meta name="theme-color" content="#0B1A3B" />
-        <meta name="application-name" content="Fleet360" />
-        <meta name="apple-mobile-web-app-title" content="Fleet360" />
+        <meta name="application-name" content="TAQA 360" />
+        <meta name="apple-mobile-web-app-title" content="TAQA 360" />
         <meta name="apple-mobile-web-app-capable" content="yes" />
         <meta
           name="apple-mobile-web-app-status-bar-style"

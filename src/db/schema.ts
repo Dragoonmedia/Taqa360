@@ -5,6 +5,7 @@ export const users = pgTable("users", {
   username: text("username").notNull().unique(), password: text("password").notNull(),
   name: text("name").notNull(), email: text("email"), phone: text("phone"),
   role: text("role").default("user"), permissions: text("permissions"),
+  sections: text("sections"), areaIds: text("area_ids"), hiddenPages: text("hidden_pages"),
   createdAt: timestamp("created_at").defaultNow(),
 });
 

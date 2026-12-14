@@ -88,6 +88,9 @@ export async function POST(req: NextRequest) {
       role: user.role || "user",
       permissions: perms,
       tenantId: user.tenantId || "master", // 👈 السر هنا
+      sections: user.sections ?? null,
+      areaIds: user.areaIds ?? null,
+      hiddenPages: user.hiddenPages ?? null,
     });
 
     const response = NextResponse.json({
@@ -99,6 +102,9 @@ export async function POST(req: NextRequest) {
         role: user.role,
         permissions: perms,
         tenantId: user.tenantId || "master",
+        sections: user.sections ?? null,
+        areaIds: user.areaIds ?? null,
+        hiddenPages: user.hiddenPages ?? null,
       },
     });
 

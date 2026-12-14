@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import nodemailer from "nodemailer";
 import { verifyToken, revalidateSession } from "@/lib/auth";
-import { powerOf, ROLE_POWER } from "@/lib/guard";
+import { powerOf, ROLE_POWER, requireSection } from "@/lib/guard";
 
 export const dynamic = "force-dynamic";
 
@@ -18,6 +18,7 @@ export async function POST(req: NextRequest) {
   try {
     const user = await revalidateSession(auth(req));
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    const noAccess = requireSection(user, "fleet"); if (noAccess) return noAccess;
 
     // 🔒 الإرسال للمديرين فما فوق فقط (كان متاح لأي مستخدم مسجل)
     if (powerOf(user.role) < ROLE_POWER.admin) {
@@ -67,7 +68,7 @@ export async function POST(req: NextRequest) {
     }
 
     const info = await transporter.sendMail({
-      from: `"Fleet360 System" <${emailUser}>`,
+      from: `"TAQA 360 System" <${emailUser}>`,
       to: recipients,
       subject: safeSubject,
       html: String(html),

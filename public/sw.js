@@ -1,4 +1,4 @@
-// Service Worker for Fleet360 PWA / APK
+// Service Worker for TAQA 360 PWA / APK
 const CACHE_NAME = 'fleet360-v1';
 
 self.addEventListener('install', (event) => {

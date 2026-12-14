@@ -76,15 +76,15 @@ export default function LoginPage() {
             {/* اللوجو والعناوين */}
             <div className="flex flex-col items-center justify-center mb-10">
               <img 
-                src="/logo.png" 
+                src="/taqa-logo.png" 
                 alt="TAQA Gas Logo" 
-                className="w-48 h-48 sm:w-56 sm:h-56 object-contain -mb-6 drop-shadow-2xl transform hover:scale-105 transition-transform duration-500" 
+                className="w-56 h-28 object-contain bg-white rounded-2xl px-5 py-3 mb-4 shadow-2xl transform hover:scale-105 transition-transform duration-500" 
                 onError={(e) => { (e.target as HTMLElement).style.display = 'none'; }}
               />
               <h1 className="text-4xl font-black text-white tracking-tight leading-none z-10" dir="ltr">
-                FLEET <span className="text-teal-400">360</span>
+                TAQA <span className="text-amber-400">360</span>
               </h1>
-              <p className="text-gray-400 text-[11px] mt-1.5 font-medium z-10">تطبيق إدارة الأسطول الشامل</p>
+              <p className="text-gray-400 text-[11px] mt-1.5 font-medium z-10">إدارة الأسطول والمرافق</p>
               <p className="text-orange-500 text-[11px] mt-0.5 font-black tracking-widest uppercase z-10">Trans Gas / TAQA ARABIA</p>
             </div>
 

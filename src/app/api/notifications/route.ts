@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/db";
 import { sql } from "drizzle-orm";
 import { verifyToken, revalidateSession } from "@/lib/auth";
+import { requireSection } from "@/lib/guard";
 
 export const dynamic = "force-dynamic";
 
@@ -14,6 +15,7 @@ export async function GET(req: NextRequest) {
   try {
     const user = await revalidateSession(auth(req));
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    const noAccess = requireSection(user, "fleet"); if (noAccess) return noAccess;
 
     const raw = await db.execute(sql`
       SELECT * FROM notifications
@@ -34,6 +36,7 @@ export async function PATCH(req: NextRequest) {
   try {
     const user = await revalidateSession(auth(req));
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    const noAccess = requireSection(user, "fleet"); if (noAccess) return noAccess;
 
     await db.execute(sql`
       UPDATE notifications SET is_read = 1

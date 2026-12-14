@@ -12,6 +12,9 @@ interface User {
   role: string;
   permissions: string[];
   tenantId?: string;
+  sections?: string | null;
+  areaIds?: string | null;
+  hiddenPages?: string | null;
 }
 
 interface AppContextType {

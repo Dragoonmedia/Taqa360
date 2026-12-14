@@ -1,10 +1,11 @@
 "use client";
 
 import React, { useEffect, useState, useCallback } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, usePathname } from "next/navigation";
 import Sidebar from "@/components/Sidebar";
 import Navbar from "@/components/Navbar";
 import { useApp } from "@/context/AppContext";
+import { pageForPath, pageVisible, firstAllowedHref } from "@/lib/sections";
 
 interface DashboardLayoutProps {
   children: React.ReactNode;
@@ -13,6 +14,7 @@ interface DashboardLayoutProps {
 export default function DashboardLayout({ children }: DashboardLayoutProps) {
   const { user, setUser, isRTL } = useApp();
   const router = useRouter();
+  const pathname = usePathname();
   const [loading, setLoading] = useState(!user);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
 
@@ -58,6 +60,13 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
     return () => controller.abort();
   }, [user, setUser, router]);
 
+  // لو الصفحة الحالية مش مسموحة للمستخدم (قسم أو قايمة مخفية) نحوّله لأول صفحة مسموحة
+  const page = pageForPath(pathname);
+  const blocked = Boolean(user && page && !pageVisible(user, page.key));
+  useEffect(() => {
+    if (blocked) router.replace(firstAllowedHref(user));
+  }, [blocked, user, router]);
+
   const handleToggleSidebar = useCallback(() => {
     setIsSidebarCollapsed((prev) => {
       const nextState = !prev;
@@ -70,8 +79,8 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center bg-slate-900 text-white" dir="rtl">
         <div className="w-16 h-16 border-4 border-orange-500/20 border-t-orange-500 rounded-full animate-spin" />
-        <div className="mt-4 text-xl font-bold tracking-wider">Fleet360</div>
-        <div className="text-slate-400 text-sm mt-1">تطبيق إدارة الأسطول الشامل</div>
+        <div className="mt-4 text-xl font-bold tracking-wider" dir="ltr">TAQA 360</div>
+        <div className="text-slate-400 text-sm mt-1">الأسطول والمرافق</div>
       </div>
     );
   }
@@ -87,7 +96,7 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
 
         {/* 3. هذا السكشن هو الوحيد القابل للتمرير والسكرول لأعلى ولأسفل */}
         <main className="flex-1 overflow-y-auto overflow-x-hidden p-4 md:p-6 space-y-6">
-          {children}
+          {blocked ? null : children}
         </main>
       </div>
     </div>

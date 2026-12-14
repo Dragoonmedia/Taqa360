@@ -1,7 +1,7 @@
 export const translations = {
   ar: {
     // General
-    appName: "Fleet360",
+    appName: "TAQA 360",
     appSubtitle: " إدارة الأسطول الشامل",
     dashboard: "لوحة التحكم",
     vehicles: "السيارات",
@@ -160,7 +160,7 @@ export const translations = {
   },
   en: {
     // General
-    appName: "Fleet360",
+    appName: "TAQA 360",
     appSubtitle: "Fleet Management System",
     dashboard: "Dashboard",
     vehicles: "Vehicles",

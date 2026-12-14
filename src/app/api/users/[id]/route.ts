@@ -5,6 +5,7 @@ import { eq, sql } from "drizzle-orm";
 import { verifyToken, revalidateSession } from "@/lib/auth";
 import { ROLE_POWER, isGlobalUser, tenantOf } from "@/lib/guard";
 import bcrypt from "bcryptjs";
+import { sanitizeAccess } from "@/lib/user-access";
 
 export const dynamic = 'force-dynamic';
 
@@ -86,6 +87,19 @@ export async function PUT(req: NextRequest, context: { params: Promise<{ id: str
     const name = String(body.name || "").trim() || targetUser.name;
 
     const updateData: any = { name, username, role, permissions };
+
+    // الأقسام والمناطق والقوائم المخفية: المستخدم مينفعش يغيّرها لنفسه
+    if (!isSelf) {
+      const access = await sanitizeAccess(body, caller, role, {
+        sections: targetUser.sections ?? null,
+        area_ids: targetUser.area_ids ?? null,
+        hidden_pages: targetUser.hidden_pages ?? null,
+      });
+      if ("error" in access) return NextResponse.json({ error: access.error }, { status: 400 });
+      updateData.sections = access.sections;
+      updateData.areaIds = access.area_ids;
+      updateData.hiddenPages = access.hidden_pages;
+    }
 
     if (body.password && String(body.password).trim() !== "") {
       const newPassword = String(body.password).trim();

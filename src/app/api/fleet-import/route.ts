@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { sql, type SQL } from "drizzle-orm";
 import { db } from "@/db";
 import { verifyToken, revalidateSession } from "@/lib/auth";
-import { requireWrite, tenantClause } from "@/lib/guard";
+import { requireWrite, tenantClause, requirePage } from "@/lib/guard";
 import { classify, plateDigits, CATEGORY_LABEL, type FleetCategory } from "@/lib/fleetSheet";
 
 export const dynamic = "force-dynamic";
@@ -77,6 +77,7 @@ function rowsOf(res: any): any[] {
 export async function POST(req: NextRequest) {
   const user = await revalidateSession(auth(req));
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const noAccess = requirePage(user, "fleet.fleet_data"); if (noAccess) return noAccess;
   const denied = requireWrite(user, "fleet_import");
   if (denied) return denied;
 

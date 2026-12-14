@@ -5,7 +5,7 @@ import { sql } from "drizzle-orm";
 export async function GET() {
   try {
     await db.execute(sql`SELECT 1`);
-    return NextResponse.json({ status: "ok", app: "Fleet360", timestamp: new Date().toISOString() });
+    return NextResponse.json({ status: "ok", app: "TAQA 360", timestamp: new Date().toISOString() });
   } catch {
     return NextResponse.json({ status: "error" }, { status: 500 });
   }

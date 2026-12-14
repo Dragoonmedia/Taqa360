@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/db";
 import { sql } from "drizzle-orm";
 import { verifyToken, revalidateSession } from "@/lib/auth";
-import { tenantClause, tenantOf, isGlobalUser, requireWrite } from "@/lib/guard";
+import { tenantClause, tenantOf, isGlobalUser, requireWrite, requirePage } from "@/lib/guard";
 
 export const dynamic = "force-dynamic";
 
@@ -24,6 +24,7 @@ export async function PUT(
   try {
     const user = await revalidateSession(auth(req));
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    const noAccess = requirePage(user, "fleet.inspections"); if (noAccess) return noAccess;
     const denied = requireWrite(user, "inspections");
     if (denied) return denied;
 
@@ -65,6 +66,7 @@ export async function DELETE(
   try {
     const user = await revalidateSession(auth(req));
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    const noAccess = requirePage(user, "fleet.inspections"); if (noAccess) return noAccess;
     const denied = requireWrite(user, "inspections");
     if (denied) return denied;
 

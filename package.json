@@ -1,6 +1,6 @@
 {
-  "name": "fleet360-taqa-gas",
-  "version": "2.4.0",
+  "name": "taqa360",
+  "version": "3.0.0",
   "private": true,
   "scripts": {
     "dev": "next dev",
@@ -12,6 +12,7 @@
   "dependencies": {
     "@types/bcryptjs": "^2.4.6",
     "@types/jsonwebtoken": "^9.0.10",
+    "aws4fetch": "^1.0.20",
     "bcryptjs": "^3.0.3",
     "date-fns": "^4.4.0",
     "dotenv": "17.3.1",

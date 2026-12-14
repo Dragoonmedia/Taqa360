@@ -4,6 +4,7 @@ import { users } from "@/db/schema";
 import { desc, eq, sql } from "drizzle-orm";
 import { verifyToken, revalidateSession } from "@/lib/auth";
 import bcrypt from "bcryptjs";
+import { sanitizeAccess } from "@/lib/user-access";
 
 export const dynamic = 'force-dynamic';
 
@@ -93,14 +94,19 @@ export async function POST(req: NextRequest) {
       if (Array.isArray(parsed)) permissionsJson = JSON.stringify(parsed.filter((p: unknown) => typeof p === "string").slice(0, 100));
     } catch {}
 
+    // الأقسام والمناطق والقوائم المخفية (فاضية = يشوف كل حاجة)
+    const access = await sanitizeAccess(body, user, requestedRole);
+    if ("error" in access) return NextResponse.json({ error: access.error }, { status: 400 });
+
     const hashedPassword = await bcrypt.hash(rawPassword, 10);
 
     const result = await db.execute(sql`
-      INSERT INTO users (username, password, name, role, permissions, tenant_id)
+      INSERT INTO users (username, password, name, role, permissions, tenant_id, sections, area_ids, hidden_pages)
       VALUES (
         ${username}, ${hashedPassword}, ${name}, ${requestedRole}, 
         ${permissionsJson}, 
-        ${assignedTenant}
+        ${assignedTenant},
+        ${access.sections}, ${access.area_ids}, ${access.hidden_pages}
       ) RETURNING id, username, name, role, permissions, tenant_id, created_at
     `);
 

@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/db";
 import { sql } from "drizzle-orm";
 import { verifyToken, revalidateSession } from "@/lib/auth";
-import { tenantOf, requireWrite } from "@/lib/guard";
+import { tenantOf, requireWrite, requireSection, requirePage } from "@/lib/guard";
 
 export const dynamic = "force-dynamic";
 
@@ -14,6 +14,7 @@ export async function GET(req: NextRequest) {
   try {
     const user = await revalidateSession(auth(req));
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    const noAccess = requireSection(user, "fleet"); if (noAccess) return noAccess;
 
     const raw = await db.execute(sql`SELECT * FROM spare_parts WHERE tenant_id = ${tenantOf(user)} ORDER BY id DESC`);
     const rows = (raw as any).rows || raw || [];
@@ -28,6 +29,7 @@ export async function POST(req: NextRequest) {
   try {
     const user = await revalidateSession(auth(req));
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    const noAccess = requirePage(user, "fleet.oil"); if (noAccess) return noAccess;
     const denied = requireWrite(user, "spare_parts");
     if (denied) return denied;
     const b = await req.json().catch(() => ({}));

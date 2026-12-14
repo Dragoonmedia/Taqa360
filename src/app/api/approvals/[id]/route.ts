@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/db";
 import { sql } from "drizzle-orm";
 import { verifyToken, revalidateSession } from "@/lib/auth";
+import { requirePage } from "@/lib/guard";
 
 export const dynamic = "force-dynamic";
 
@@ -36,6 +37,7 @@ export async function PUT(req: NextRequest, context: { params: Promise<{ id: str
   try {
     const caller = await revalidateSession(auth(req));
     if (!caller) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    const noAccess = requirePage(caller, "fleet.approvals"); if (noAccess) return noAccess;
 
     const callerPower = ROLE_POWER[caller.role] ?? 1;
     if (callerPower < ROLE_POWER.admin) {

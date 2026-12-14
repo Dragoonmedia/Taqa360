@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/db";
 import { sql } from "drizzle-orm";
 import { verifyToken, revalidateSession } from "@/lib/auth";
-import { tenantClause, tenantOf, requireWrite } from "@/lib/guard";
+import { tenantClause, tenantOf, requireWrite, requireSection, requirePage } from "@/lib/guard";
 
 export const dynamic = "force-dynamic";
 
@@ -18,6 +18,7 @@ export async function GET(req: NextRequest) {
   try {
     const user = await revalidateSession(auth(req));
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    const noAccess = requireSection(user, "fleet"); if (noAccess) return noAccess;
 
     // 🔒 كان أي فرع بيشوف بيانات فرع master كمان. دلوقتي كل فرع بيشوف بياناته بس.
     const tenantFilter = tenantClause(user);
@@ -61,6 +62,7 @@ export async function POST(req: NextRequest) {
   try {
     const user = await revalidateSession(auth(req));
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    const noAccess = requirePage(user, "fleet.oil"); if (noAccess) return noAccess;
     const denied = requireWrite(user, "oil");
     if (denied) return denied;
 
@@ -115,6 +117,7 @@ export async function PUT(req: NextRequest) {
   try {
     const user = await revalidateSession(auth(req));
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    const noAccess = requirePage(user, "fleet.oil"); if (noAccess) return noAccess;
     const denied = requireWrite(user, "oil");
     if (denied) return denied;
 

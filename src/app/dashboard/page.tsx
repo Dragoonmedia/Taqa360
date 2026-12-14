@@ -189,7 +189,7 @@ export default function DashboardPage() {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 bg-gradient-to-r from-[#0B1325] to-[#1E3A8A] p-6 rounded-2xl shadow-lg border border-blue-900/50 pb-6">
         <div>
           <h1 className="text-2xl font-black text-white">لوحة التحكم والأداء التشغيلي</h1>
-          <p className="text-blue-200 text-sm mt-1 font-medium">مرحباً بك في نظام إدارة الأسطول الشامل Fleet360 - Trans Gas / TAQA Arabia</p>
+          <p className="text-blue-200 text-sm mt-1 font-medium">مرحباً بك في TAQA 360 — قسم الأسطول - Trans Gas / TAQA Arabia</p>
         </div>
         <div className="flex items-center gap-2 text-xs font-bold bg-white/10 backdrop-blur-md text-teal-300 px-4 py-2 rounded-xl border border-white/10 shadow-sm">
           <span className="w-2.5 h-2.5 rounded-full bg-teal-400 animate-pulse shadow-[0_0_8px_rgba(45,212,191,0.8)]"></span>

@@ -11,7 +11,9 @@ export type Module =
   | "tires"
   | "spare_parts"
   | "inspections"
-  | "fleet_import";
+  | "fleet_import"
+  | "utilities"
+  | "utilities_setup";
 
 const ALIASES: Record<Module, string[]> = {
   vehicles: ["vehicles:write", "fleet:write"],
@@ -23,6 +25,8 @@ const ALIASES: Record<Module, string[]> = {
   spare_parts: ["spare-parts:write"],
   inspections: ["inspections:write"],
   fleet_import: ["fleet:write"],
+  utilities: ["utilities:write", "utilities:setup"],
+  utilities_setup: ["utilities:setup"],
 };
 
 const POWER: Record<string, number> = { owner: 4, super_admin: 3, admin: 2, user: 1 };

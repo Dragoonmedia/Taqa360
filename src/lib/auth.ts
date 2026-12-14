@@ -20,6 +20,12 @@ export interface JWTPayload {
   role: string;
   permissions: string[];
   tenantId?: string;
+  /** JSON نصي: الأقسام المسموحة (null = الكل) */
+  sections?: string | null;
+  /** JSON نصي: المناطق المسموحة (null = الكل) */
+  areaIds?: string | null;
+  /** JSON نصي: القوائم المخفية */
+  hiddenPages?: string | null;
 }
 
 export function signToken(payload: JWTPayload): string {
@@ -51,7 +57,10 @@ export async function comparePassword(
 //  - مستخدم محذوف => null (يعني 401)
 //  - الدور والفرع والصلاحيات بتتاخد من الـ DB مش من التوكن
 //  - لو الـ DB وقعت مؤقتاً بنرجع لبيانات التوكن عشان النظام ميوقفش
-type FreshUser = { username: string; name: string; role: string | null; permissions: string | null; tenantId: string | null };
+type FreshUser = {
+  username: string; name: string; role: string | null; permissions: string | null; tenantId: string | null;
+  sections: string | null; areaIds: string | null; hiddenPages: string | null;
+};
 const sessionCache = new Map<number, { exp: number; data: FreshUser | null }>();
 const SESSION_TTL_MS = 15_000;
 
@@ -65,7 +74,10 @@ export async function revalidateSession(payload: JWTPayload | null): Promise<JWT
   } else {
     try {
       const rows = await db
-        .select({ username: users.username, name: users.name, role: users.role, permissions: users.permissions, tenantId: users.tenantId })
+        .select({
+          username: users.username, name: users.name, role: users.role, permissions: users.permissions, tenantId: users.tenantId,
+          sections: users.sections, areaIds: users.areaIds, hiddenPages: users.hiddenPages,
+        })
         .from(users)
         .where(eq(users.id, payload.userId))
         .limit(1);
@@ -86,5 +98,8 @@ export async function revalidateSession(payload: JWTPayload | null): Promise<JWT
     role: fresh.role || "user",
     tenantId: fresh.tenantId || "master",
     permissions: perms,
+    sections: fresh.sections ?? null,
+    areaIds: fresh.areaIds ?? null,
+    hiddenPages: fresh.hiddenPages ?? null,
   };
 }

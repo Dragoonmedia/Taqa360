@@ -5,15 +5,20 @@ import DataTable from "@/components/ui/DataTable";
 import Modal from "@/components/ui/Modal";
 import ExportExcelButton from "@/components/ExportExcelButton";
 import { Users, UserPlus, ShieldCheck, UserCheck, Lock, Save, X, Loader2, Network, ShieldAlert } from "lucide-react";
+import UserAccessEditor, { parseAccess, type AccessValue } from "@/components/UserAccessEditor";
+import { SECTION_LABELS } from "@/lib/sections";
 
-interface User { id: number; username: string; name: string; role: string; permissions: string; tenantId: string; createdAt: string; }
+interface User { id: number; username: string; name: string; role: string; permissions: string; tenantId: string; createdAt: string; sections?: string | null; areaIds?: string | null; hiddenPages?: string | null; }
 
 const ALL_PERMISSIONS = [
   { key: "vehicles:write", label: "إدارة السيارات" }, { key: "fuel:write", label: "إدارة الوقود" },
   { key: "maintenance:write", label: "إدارة أوامر الشغل" }, { key: "oil-changes:write", label: "إدارة الزيوت" },
   { key: "spare-parts:write", label: "إدارة المخزون" }, { key: "inspections:write", label: "إدارة الفحص" },
   { key: "fleet:write", label: "استيراد داتا الأسطول (كل الأقسام)" },
+  { key: "utilities:write", label: "المرافق: إدخال مصروفات واستعاضات وصور" },
+  { key: "utilities:setup", label: "المرافق: المناطق والمواقع ومراكز التكلفة والاستيراد" },
 ];
+const NO_LIMIT: AccessValue = { sections: null, areaIds: null, hiddenPages: [] };
 
 const emptyUser = { username: "", name: "", role: "user", password: "", permissions: "[]", createNewBranch: false };
 const inputClass = "w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm bg-gray-50 focus:outline-none focus:ring-2 focus:ring-teal-500 transition-all";
@@ -26,6 +31,7 @@ export default function UsersPage() {
   const [editing, setEditing] = useState<any>(emptyUser);
   const [isEdit, setIsEdit] = useState(false);
   const [selectedPerms, setSelectedPerms] = useState<string[]>([]);
+  const [access, setAccess] = useState<AccessValue>(NO_LIMIT);
   const [saving, setSaving] = useState(false);
 
   const hasAccess = currentUser?.role === "owner" || currentUser?.role === "super_admin" || currentUser?.role === "admin";
@@ -54,7 +60,8 @@ export default function UsersPage() {
   const handleSave = async () => {
     if (saving) return; setSaving(true);
     try {
-      const payload = { ...editing, permissions: JSON.stringify(selectedPerms) };
+      if (access.sections && access.sections.length === 0) { alert("اختار قسم واحد على الأقل"); setSaving(false); return; }
+      const payload = { ...editing, permissions: JSON.stringify(selectedPerms), sections: access.sections, areaIds: access.areaIds, hiddenPages: access.hiddenPages };
       const res = await fetch(isEdit ? `/api/users/${editing.id}` : "/api/users", { method: isEdit ? "PUT" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
       const resData = await res.json().catch(()=>({}));
       if (res.ok) { setModalOpen(false); load(); } else { alert(resData.error || "خطأ بالحفظ"); }
@@ -74,7 +81,7 @@ export default function UsersPage() {
       
       <div className="flex flex-col md:flex-row justify-between gap-4 bg-white p-5 rounded-2xl shadow-sm border border-gray-200">
         <div className="flex items-center gap-3"><div className="p-3 bg-teal-50 text-teal-600 rounded-xl"><Users size={24} /></div><div><h1 className="text-xl font-black text-gray-900">إدارة المستخدمين والفروع</h1><p className="text-sm text-gray-500">إجمالي {data.length} مستخدم</p></div></div>
-        <div className="flex gap-3"><ExportExcelButton data={excelData} fileName="المستخدمين" /><button onClick={() => {setEditing(emptyUser); setSelectedPerms([]); setIsEdit(false); setModalOpen(true);}} className="flex items-center gap-2 px-4 py-2.5 bg-teal-600 text-white rounded-xl font-bold"><UserPlus size={18}/>إضافة حساب</button></div>
+        <div className="flex gap-3"><ExportExcelButton data={excelData} fileName="المستخدمين" /><button onClick={() => {setEditing(emptyUser); setSelectedPerms([]); setAccess(NO_LIMIT); setIsEdit(false); setModalOpen(true);}} className="flex items-center gap-2 px-4 py-2.5 bg-teal-600 text-white rounded-xl font-bold"><UserPlus size={18}/>إضافة حساب</button></div>
       </div>
 
       <div className="bg-white rounded-2xl shadow-md border overflow-hidden">
@@ -82,13 +89,15 @@ export default function UsersPage() {
           { key: "name", header: "الاسم", render: (r:User) => <div className="flex items-center gap-3"><div className={`w-8 h-8 rounded-full flex items-center justify-center text-white font-bold text-xs ${r.role === "owner" ? "bg-black" : r.role === "super_admin" ? "bg-red-800" : "bg-teal-600"}`}>{r.name.charAt(0)}</div><span className="font-bold">{r.name}</span></div> },
           { key: "username", header: "اسم الدخول", render: (r:User) => <span className="font-bold text-gray-600">{r.username}</span> },
           { key: "role", header: "الدور", render: (r:User) => <span className={`px-2.5 py-1 rounded-lg text-xs font-bold ${r.role === "owner" ? "bg-black text-white" : r.role === "super_admin" ? "bg-red-100 text-red-800" : "bg-teal-50 text-teal-700"}`}>{r.role === "owner" ? "المالك (Owner)" : r.role === "super_admin" ? "مدير رئيسي" : "مستخدم"}</span> },
-          { key: "tenantId", header: "المنطقة (Tenant)", render: (r:User) => <span className="px-2 py-1 bg-gray-100 rounded-md text-xs font-bold flex items-center gap-1"><Network size={12}/> {r.tenantId === 'master' ? 'الإدارة الرئيسية' : r.tenantId}</span> }
-        ]} data={data} loading={loading} onEdit={r => {setEditing({...r, password:""}); setSelectedPerms(JSON.parse(r.permissions||"[]")); setIsEdit(true); setModalOpen(true);}} onDelete={handleDelete} />
+          { key: "tenantId", header: "المنطقة (Tenant)", render: (r:User) => <span className="px-2 py-1 bg-gray-100 rounded-md text-xs font-bold flex items-center gap-1"><Network size={12}/> {r.tenantId === 'master' ? 'الإدارة الرئيسية' : r.tenantId}</span> },
+          { key: "sections", header: "الأقسام", render: (r:User) => { const a = parseAccess(r); return <span className="text-xs font-bold text-sky-800">{a.sections ? a.sections.map(s => SECTION_LABELS[s]).join(" + ") : "الأسطول + المرافق"}{a.areaIds ? ` • ${a.areaIds.length} منطقة` : ""}{a.hiddenPages.length ? ` • ${a.hiddenPages.length} قايمة مخفية` : ""}</span>; } },
+          { key: "actions", header: "", render: (r:User) => <div className="flex gap-2"><button onClick={() => {setEditing({...r, password:""}); try { setSelectedPerms(JSON.parse(r.permissions||"[]")); } catch { setSelectedPerms([]); } setAccess(parseAccess(r)); setIsEdit(true); setModalOpen(true);}} className="px-3 py-1.5 bg-blue-50 text-blue-800 rounded-lg text-xs font-bold">تعديل</button>{r.role !== "owner" && <button onClick={() => handleDelete(r)} className="px-3 py-1.5 bg-red-50 text-red-700 rounded-lg text-xs font-bold">حذف</button>}</div> }
+        ]} data={data} loading={loading} />
       </div>
 
       {modalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
-          <div className="bg-white rounded-2xl p-6 w-full max-w-lg space-y-4 shadow-xl border border-gray-200">
+          <div className="bg-white rounded-2xl p-6 w-full max-w-2xl max-h-[92vh] overflow-y-auto space-y-4 shadow-xl border border-gray-200">
             <div className="flex justify-between items-center border-b pb-3"><h2 className="text-xl font-black text-blue-900 flex items-center gap-2"><UserPlus size={22}/> {isEdit ? "تعديل مستخدم" : "حساب جديد"}</h2><button onClick={() => setModalOpen(false)}><X/></button></div>
             
             <div className="grid grid-cols-2 gap-4">
@@ -134,6 +143,13 @@ export default function UsersPage() {
                 </div>
               )}
             </div>
+
+            {editing.role !== "owner" && editing.role !== "super_admin" && editing.id !== currentUser?.userId && (
+              <div className="pt-3 border-t border-gray-100">
+                <h3 className="text-sm font-black text-blue-900 mb-3">الأقسام والمناطق والقوائم</h3>
+                <UserAccessEditor value={access} onChange={setAccess} />
+              </div>
+            )}
 
             <div className="flex gap-3 pt-4 border-t border-gray-100">
               <button type="button" onClick={() => setModalOpen(false)} className="flex-1 py-3 bg-gray-100 font-bold rounded-xl hover:bg-gray-200">إلغاء</button>
