@@ -8,6 +8,7 @@ import Modal from "@/components/ui/Modal";
 import FilterBar, { FilterSelect } from "@/components/ui/FilterBar";
 import ExportExcelButton from "@/components/ExportExcelButton";
 import ImportExcelButton from "@/components/ImportExcelButton";
+import WorkOrderLog from "@/components/WorkOrderLog";
 import { 
   Wrench, 
   Plus, 
@@ -16,7 +17,8 @@ import {
   DollarSign, 
   Pencil, 
   Trash2,
-  FileText
+  FileText,
+  History
 } from "lucide-react";
 
 const safeNum = (val: any) => { 
@@ -132,6 +134,7 @@ export default function WorkOrdersPage() {
 
   const [modalOpen, setModalOpen] = useState(false);
   const [details, setDetails] = useState<any>(null);
+  const [logOpen, setLogOpen] = useState(false);
   const [editing, setEditing] = useState<any>({});
   const [isEdit, setIsEdit] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -144,6 +147,7 @@ export default function WorkOrdersPage() {
   const [dateTo, setDateTo] = useState("");
 
   const canWrite = canWriteModule(user, "work_orders");
+  const canSeeLog = ["owner", "super_admin", "admin"].includes(user?.role || "");
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -396,6 +400,14 @@ export default function WorkOrdersPage() {
         >
           سجل المحذوفات والمرفوض (0)
         </button>
+        {canSeeLog && (
+          <button
+            onClick={() => setLogOpen(true)}
+            className="flex items-center gap-2 px-5 py-2.5 rounded-xl font-bold text-sm transition-all cursor-pointer bg-gray-100 text-gray-600 hover:bg-gray-200 dark:bg-gray-800 dark:text-gray-300"
+          >
+            <History size={16} /> سجل التعديلات
+          </button>
+        )}
       </div>
 
       <FilterBar dateFrom={dateFrom} dateTo={dateTo} onDateFromChange={setDateFrom} onDateToChange={setDateTo} showDateRange>
@@ -544,6 +556,10 @@ export default function WorkOrdersPage() {
           onRowClick={(r: any) => setDetails(r)}
         />
       </div>
+
+      <Modal open={logOpen} onClose={() => setLogOpen(false)} title="سجل تعديل ومسح أوامر الشغل" size="lg">
+        <WorkOrderLog />
+      </Modal>
 
       <Modal open={!!details} onClose={() => setDetails(null)} title="تفاصيل أمر الصيانة" size="lg">
         {details && (() => {

@@ -3,6 +3,7 @@ import { db } from "@/db";
 import { sql } from "drizzle-orm";
 import { verifyToken, revalidateSession } from "@/lib/auth";
 import { tenantClause, requireWrite, requireSection, requirePage } from "@/lib/guard";
+import { logWorkOrder, readWorkOrder } from "@/lib/work-order-log";
 
 export const dynamic = "force-dynamic";
 
@@ -125,6 +126,9 @@ export async function PUT(req: NextRequest) {
     const startDate = body.startDate || body.start_date || new Date().toISOString().slice(0, 10);
     const desc = String(body.description || "").trim();
 
+    const before = await readWorkOrder(user, id);
+    if (!before) return NextResponse.json({ error: "أمر الشغل غير موجود" }, { status: 404 });
+
     await db.execute(sql`
       UPDATE work_orders
       SET 
@@ -138,6 +142,11 @@ export async function PUT(req: NextRequest) {
         description = ${desc}
       WHERE id = ${id} AND ${tenantClause(user)}
     `);
+
+    await logWorkOrder(user, "تعديل", id, before, {
+      ...before, plate_number: plate || before.plate_number, sap_number: sap, maintenance_type: maintType, operation_type: opType,
+      target_approval: targetApproval, cost: String(cost), start_date: String(startDate).slice(0, 10), description: desc,
+    });
 
     return NextResponse.json({ success: true, id, sap_number: sap });
   } catch (error: any) {

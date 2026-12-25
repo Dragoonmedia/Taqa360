@@ -2,7 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/db";
 import { sql } from "drizzle-orm";
 import { verifyToken, revalidateSession } from "@/lib/auth";
-import { requireSection } from "@/lib/guard";
+import { powerOf, ROLE_POWER, requirePage, requireSection, tenantClause } from "@/lib/guard";
+import { WORK_ORDER_LOG } from "@/lib/work-order-log";
 
 export const dynamic = "force-dynamic";
 
@@ -18,6 +19,14 @@ export async function GET(req: NextRequest) {
 
     const { searchParams } = new URL(req.url);
     const plateNumber = searchParams.get("plateNumber");
+
+    // سجل تعديل ومسح أوامر الشغل: للمديرين والمالك بس، كل واحد في نطاق فرعه
+    if (searchParams.get("module") === "work_orders") {
+      const hidden = requirePage(user, "fleet.work_orders"); if (hidden) return hidden;
+      if (powerOf(user.role) < ROLE_POWER.admin) return NextResponse.json({ error: "السجل متاح للمديرين بس" }, { status: 403 });
+      const log = await db.execute(sql`SELECT id, plate_number, action_type, old_data, new_data, user_name, created_at::text AS created_at FROM history_logs WHERE module_name = ${WORK_ORDER_LOG} AND ${tenantClause(user)} ORDER BY id DESC LIMIT 200`);
+      return NextResponse.json((log as any).rows || log || []);
+    }
 
     let raw;
     if (plateNumber) {

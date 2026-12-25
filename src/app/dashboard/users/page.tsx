@@ -104,6 +104,9 @@ export default function UsersPage() {
               <div><label className="block text-xs font-bold mb-1">الاسم الكامل</label><input className={inputClass} value={editing.name||""} onChange={e=>setEditing({...editing, name:e.target.value})}/></div>
               <div><label className="block text-xs font-bold mb-1">اسم الدخول</label><input className={inputClass} value={editing.username||""} onChange={e=>setEditing({...editing, username:e.target.value})}/></div>
               <div><label className="block text-xs font-bold mb-1">كلمة المرور</label><input type="password" placeholder={isEdit?"للبقاء فارغاً":""} className={inputClass} value={editing.password||""} onChange={e=>setEditing({...editing, password:e.target.value})}/></div>
+              {isEdit && editing.id === currentUser?.userId && editing.password && (
+                <div><label className="block text-xs font-bold mb-1">الباسورد القديم</label><input type="password" autoComplete="current-password" className={inputClass} value={editing.currentPassword||""} onChange={e=>setEditing({...editing, currentPassword:e.target.value})}/></div>
+              )}
               <div>
                 <label className="block text-xs font-bold mb-1">المستوى</label>
                 <select className={inputClass} value={editing.role||"user"} onChange={e=>setEditing({...editing, role:e.target.value})}>

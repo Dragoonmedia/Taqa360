@@ -3,6 +3,7 @@ import { db } from "@/db";
 import { sql } from "drizzle-orm";
 import { verifyToken, revalidateSession } from "@/lib/auth";
 import { requirePage } from "@/lib/guard";
+import { logWorkOrder, readWorkOrder } from "@/lib/work-order-log";
 
 export const dynamic = "force-dynamic";
 
@@ -92,7 +93,9 @@ export async function PUT(req: NextRequest, context: { params: Promise<{ id: str
           if (tableName === "vehicles") {
             await db.execute(sql`UPDATE vehicles SET is_deleted = 1, deleted_by = ${caller.username}, deleted_at = NOW() WHERE id = ${approval.record_id}`);
           } else if (tableName === "work_orders") {
+            const before = await readWorkOrder(caller, Number(approval.record_id));
             await db.execute(sql`UPDATE work_orders SET is_deleted = 1 WHERE id = ${approval.record_id}`);
+            if (before && !before.is_deleted) await logWorkOrder(caller, "مسح", Number(approval.record_id), before, null);
           } else if (tableName === "fuel_records") {
             await db.execute(sql`UPDATE fuel_records SET is_deleted = 1 WHERE id = ${approval.record_id}`);
           } else if (tableName === "oil_changes") {

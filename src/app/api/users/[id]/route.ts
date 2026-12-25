@@ -6,6 +6,7 @@ import { verifyToken, revalidateSession } from "@/lib/auth";
 import { ROLE_POWER, isGlobalUser, tenantOf } from "@/lib/guard";
 import bcrypt from "bcryptjs";
 import { sanitizeAccess } from "@/lib/user-access";
+import { clearFailures, isLocked, registerFailure } from "@/lib/login-throttle";
 
 export const dynamic = 'force-dynamic';
 
@@ -105,6 +106,21 @@ export async function PUT(req: NextRequest, context: { params: Promise<{ id: str
       const newPassword = String(body.password).trim();
       if (newPassword.length < MIN_PASSWORD_LENGTH) {
         return NextResponse.json({ error: `كلمة المرور لازم تكون ${MIN_PASSWORD_LENGTH} حروف على الأقل` }, { status: 400 });
+      }
+      // تغيير الباسورد بتاعك إنت لازم معاه الباسورد القديم، عشان جهاز مفتوح مايكفيش لوحده
+      if (isSelf) {
+        const lockKey = `pw:${targetUserId}`;
+        if (isLocked(lockKey)) {
+          return NextResponse.json({ error: "محاولات كتير غلط. حاول تاني بعد 15 دقيقة" }, { status: 429 });
+        }
+        const current = String(body.currentPassword || "").trim();
+        if (!current) return NextResponse.json({ error: "اكتب الباسورد القديم الأول" }, { status: 400 });
+        const ok = await bcrypt.compare(current, String(targetUser.password || "")).catch(() => false);
+        if (!ok) {
+          registerFailure(lockKey);
+          return NextResponse.json({ error: "الباسورد القديم مش صحيح" }, { status: 400 });
+        }
+        clearFailures(lockKey);
       }
       updateData.password = await bcrypt.hash(newPassword, 10);
     }
