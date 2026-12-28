@@ -10,7 +10,7 @@ export default function LoadError({ message, onRetry }: { message: string; onRet
         <AlertTriangle size={22} className="text-red-600 shrink-0 mt-0.5" />
         <div>
           <p className="font-black text-red-800 dark:text-red-200">فيه مشكلة في التحميل</p>
-          <p className="text-sm text-red-700 dark:text-red-300">{message}. بياناتك مااتمسحتش، بس مش ظاهرة دلوقتي.</p>
+          <p className="text-sm text-red-700 dark:text-red-300">{message}. بياناتك زي ما هي، بس مش ظاهرة دلوقتي.</p>
         </div>
       </div>
       <button type="button" onClick={onRetry} className="inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-red-700 hover:bg-red-800 text-white rounded-xl font-bold text-sm cursor-pointer shrink-0">
