@@ -3,6 +3,9 @@ import React, { useEffect, useState, useCallback } from "react";
 import { useApp } from "@/context/AppContext";
 import { ShieldCheck, Check, X, Loader2, AlertCircle, Clock, CheckCircle2, XCircle } from "lucide-react";
 import DataTable from "@/components/ui/DataTable";
+import { askConfirm, notify } from "@/lib/notify";
+import LoadError from "@/components/ui/LoadError";
+import { errorText, getList } from "@/lib/api";
 
 const ROLE_POWER: Record<string, number> = { owner: 4, super_admin: 3, admin: 2, user: 1 };
 
@@ -20,21 +23,21 @@ export default function ApprovalsPage() {
   const { user } = useApp();
   const [approvals, setApprovals] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
   const [processing, setProcessing] = useState<number | null>(null);
 
   const loadApprovals = useCallback(async () => {
     setLoading(true);
+    setLoadError("");
     try {
-      const res = await fetch("/api/approvals");
-      const data = await res.json();
-      setApprovals(Array.isArray(data) ? data : []);
-    } catch (e) { console.error(e); } finally { setLoading(false); }
+      setApprovals(await getList("/api/approvals"));
+    } catch (e) { setLoadError(errorText(e)); } finally { setLoading(false); }
   }, []);
 
   useEffect(() => { loadApprovals(); }, [loadApprovals]);
 
   const handleAction = async (id: number, action: "approve" | "reject") => {
-    if (!confirm(`هل أنت متأكد من ${action === "approve" ? "الموافقة على" : "رفض"} هذا الطلب؟`)) return;
+    if (!(await askConfirm(`هل أنت متأكد من ${action === "approve" ? "الموافقة على" : "رفض"} هذا الطلب؟`))) return;
     setProcessing(id);
     try {
       const res = await fetch(`/api/approvals/${id}`, {
@@ -46,10 +49,10 @@ export default function ApprovalsPage() {
       if (res.ok) {
         loadApprovals();
       } else {
-        alert(resData.error || "حدث خطأ أثناء معالجة الطلب");
+        notify(resData.error || "حدث خطأ أثناء معالجة الطلب");
       }
     } catch (e) {
-      alert("تعذر الاتصال بالخادم");
+      notify("تعذر الاتصال بالخادم");
     } finally {
       setProcessing(null);
     }
@@ -95,8 +98,11 @@ export default function ApprovalsPage() {
     return <div className="flex flex-col items-center justify-center h-64 text-red-500 font-bold"><AlertCircle size={40} className="mb-2"/> غير مصرح لك بدخول هذه الصفحة</div>;
   }
 
+  if (loadError && approvals.length === 0) return <LoadError message={loadError} onRetry={loadApprovals} />;
+
   return (
     <div className="w-full space-y-6" dir="rtl">
+      <LoadError message={loadError} onRetry={loadApprovals} />
       
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white dark:bg-gray-900 p-6 rounded-2xl shadow-sm border border-gray-200 dark:border-gray-800">
         <div className="flex items-center gap-3">

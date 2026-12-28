@@ -52,7 +52,8 @@ export async function PUT(
       .returning();
 
     return NextResponse.json({ success: true, data: row });
-  } catch (e: any) {
+  } catch (e) {
+    console.error("/api/spare-parts/[id] error:", e);
     return NextResponse.json({ error: "فشل التعديل" }, { status: 500 });
   }
 }
@@ -70,7 +71,8 @@ export async function DELETE(
     const { id } = await ctx.params;
     await db.delete(spareParts).where(and(eq(spareParts.id, Number(id)), isGlobalUser(user) ? undefined : sql`COALESCE(${spareParts.tenantId}, 'master') = ${tenantOf(user)}`));
     return NextResponse.json({ success: true });
-  } catch (e: any) {
+  } catch (e) {
+    console.error("/api/spare-parts/[id] error:", e);
     return NextResponse.json({ error: "فشل الحذف" }, { status: 500 });
   }
 }

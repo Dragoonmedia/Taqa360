@@ -1,7 +1,15 @@
 "use client";
 // قوائم الاختيار المشتركة في صفحات المرافق (مناطق، مواقع، مراكز تكلفة، أنواع مصروفات)
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import { useData } from "@/components/utilities/ui";
+import { notify } from "@/lib/notify";
+
+/** قوايم الاختيار: لو ماحمّلتش، المستخدم يعرف إن الخانة فاضية بسبب عطل */
+function useFaultNotice(what: string, error: string) {
+  useEffect(() => {
+    if (error) notify(`${what} ماحمّلتش: ${error}`);
+  }, [what, error]);
+}
 
 export interface AreaRow { id: number; parent_id: number | null; name: string; level: string; is_active: number; accessible: boolean }
 export interface MeterRow { id: number; site_id: number; meter_type: string; meter_number: string | null; account_number: string | null; billing_type: string; provider: string | null; notes: string | null; is_active: number }
@@ -10,7 +18,8 @@ export interface CenterRow { id: number; code: string | null; name: string; area
 
 /** المناطق مرتبة كشجرة مع مسافة للعرض في القوائم */
 export function useAreaOptions() {
-  const { data: areas, reload } = useData<AreaRow[]>("/api/utilities/areas", []);
+  const { data: areas, error, reload } = useData<AreaRow[]>("/api/utilities/areas", []);
+  useFaultNotice("قايمة المناطق", error);
   const options = useMemo(() => {
     const kids = new Map<number | null, AreaRow[]>();
     for (const a of areas) {
@@ -44,6 +53,7 @@ export function useCenters() {
 }
 
 export function useExpenseTypes() {
-  const { data, reload } = useData<{ id: number | null; value: string }[]>("/api/utilities/lookups?kind=expense_type", []);
+  const { data, error, reload } = useData<{ id: number | null; value: string }[]>("/api/utilities/lookups?kind=expense_type", []);
+  useFaultNotice("أنواع المصروفات", error);
   return { types: data.map((d) => d.value), reload };
 }

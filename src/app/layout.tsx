@@ -1,7 +1,33 @@
-"use client";
-
+import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { AppProvider } from "@/context/AppContext";
+import NotifyHost from "@/components/ui/NotifyHost";
+
+export const metadata: Metadata = {
+  title: { default: "TAQA 360 - Trans Gas / TAQA ARABIA", template: "%s | TAQA 360" },
+  description: "منظومة إدارة الأسطول والمرافق - طاقة عربية",
+  applicationName: "TAQA 360",
+  manifest: "/manifest.json",
+  icons: {
+    icon: [
+      { url: "/icons/icon-32.png", type: "image/png", sizes: "32x32" },
+      { url: "/icons/icon-192.png", type: "image/png", sizes: "192x192" },
+    ],
+    apple: { url: "/icons/icon-180.png", sizes: "180x180" },
+  },
+  appleWebApp: { capable: true, title: "TAQA 360", statusBarStyle: "black-translucent" },
+  formatDetection: { telephone: false },
+  // نظام داخلي: مايظهرش في جوجل
+  robots: { index: false, follow: false },
+};
+
+// التكبير بالصوابع مفتوح (كان مقفول بـ maximum-scale و user-scalable)
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+  themeColor: "#0B1A3B",
+};
 
 export default function RootLayout({
   children,
@@ -11,30 +37,6 @@ export default function RootLayout({
   return (
     <html lang="ar" dir="rtl" suppressHydrationWarning>
       <head>
-        <title>TAQA 360 - Trans Gas / TAQA ARABIA</title>
-
-        {/* إعدادات الشاشة والهاتف لتطبيق الـ APK */}
-        <meta
-          name="viewport"
-          content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=0, viewport-fit=cover"
-        />
-        <meta name="theme-color" content="#0B1A3B" />
-        <meta name="application-name" content="TAQA 360" />
-        <meta name="apple-mobile-web-app-title" content="TAQA 360" />
-        <meta name="apple-mobile-web-app-capable" content="yes" />
-        <meta
-          name="apple-mobile-web-app-status-bar-style"
-          content="black-translucent"
-        />
-        <meta name="mobile-web-app-capable" content="yes" />
-        <meta name="format-detection" content="telephone=no" />
-
-        {/* مسار ملف التعريف والأيقونات */}
-        <link rel="manifest" href="/manifest.json" />
-        <link rel="icon" href="/logo.png" type="image/png" />
-        <link rel="shortcut icon" href="/logo.png" type="image/png" />
-        <link rel="apple-touch-icon" href="/logo.png" />
-
         {/* سكريبت ضبط اللغة والوضع الليلي اللحظي وتسجيل Service Worker */}
         <script
           dangerouslySetInnerHTML={{
@@ -62,6 +64,7 @@ export default function RootLayout({
       </head>
       <body className="bg-gray-50 dark:bg-gray-950 text-gray-900 dark:text-white min-h-screen transition-colors duration-300 antialiased selection:bg-teal-500 selection:text-white">
         <AppProvider>{children}</AppProvider>
+        <NotifyHost />
       </body>
     </html>
   );

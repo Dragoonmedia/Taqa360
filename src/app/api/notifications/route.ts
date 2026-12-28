@@ -3,6 +3,7 @@ import { db } from "@/db";
 import { sql } from "drizzle-orm";
 import { verifyToken, revalidateSession } from "@/lib/auth";
 import { requireSection } from "@/lib/guard";
+import { listFault } from "@/lib/list-fault";
 
 export const dynamic = "force-dynamic";
 
@@ -26,8 +27,7 @@ export async function GET(req: NextRequest) {
     const rows = (raw as any).rows || raw || [];
     return NextResponse.json(rows);
   } catch (error) {
-    console.error("GET Notifications Error:", error);
-    return NextResponse.json([], { status: 200 });
+    return listFault("/api/notifications", error, "تعذر تحميل التنبيهات");
   }
 }
 
@@ -44,6 +44,7 @@ export async function PATCH(req: NextRequest) {
     `);
     return NextResponse.json({ success: true });
   } catch (error) {
+    console.error("PATCH Notifications Error:", error);
     return NextResponse.json({ error: "فشل التحديث" }, { status: 500 });
   }
 }

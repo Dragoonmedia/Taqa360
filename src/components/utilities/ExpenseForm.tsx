@@ -4,6 +4,7 @@ import React, { useMemo, useState } from "react";
 import { Save } from "lucide-react";
 import { Dialog, Field, inputCls, btnPrimary, send, Attachments, fmt, METER_TYPES } from "@/components/utilities/ui";
 import type { SiteRow, CenterRow } from "@/components/utilities/useLookups";
+import { notify } from "@/lib/notify";
 
 export interface ExpenseDraft {
   id?: number;
@@ -69,7 +70,7 @@ export default function ExpenseForm({
   }, [f.gross_amount, f.tax_rate, f.tax_amount, f.markup_amount, f.vat_amount, taxManual]);
 
   const save = async () => {
-    if (!calc.gross && !f.description) return alert("اكتب المبلغ أو البيان");
+    if (!calc.gross && !f.description) return notify("اكتب المبلغ أو البيان");
     setSaving(true);
     try {
       const body: any = {
@@ -88,7 +89,7 @@ export default function ExpenseForm({
       onSaved();
       if (savedId) onClose();
     } catch (e: any) {
-      alert(e.message);
+      notify(e.message);
     } finally {
       setSaving(false);
     }

@@ -97,7 +97,8 @@ export async function DELETE(
 
     await db.execute(sql`UPDATE vehicles SET is_deleted = 1 WHERE id = ${vehicleId} AND ${tenantClause(user)}`);
     return NextResponse.json({ success: true }, { status: 200 });
-  } catch (error: any) {
+  } catch (error) {
+    console.error("/api/vehicles/[id] error:", error);
     return NextResponse.json({ error: "حدث خطأ" }, { status: 500 });
   }
 }

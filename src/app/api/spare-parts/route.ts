@@ -3,6 +3,7 @@ import { db } from "@/db";
 import { sql } from "drizzle-orm";
 import { verifyToken, revalidateSession } from "@/lib/auth";
 import { tenantOf, requireWrite, requireSection, requirePage } from "@/lib/guard";
+import { listFault } from "@/lib/list-fault";
 
 export const dynamic = "force-dynamic";
 
@@ -22,7 +23,9 @@ export async function GET(req: NextRequest) {
       ...r, partName: r.part_name, partNumber: r.part_number, minimumQuantity: r.minimum_quantity, unitPrice: r.unit_price
     }));
     return NextResponse.json(formatted);
-  } catch { return NextResponse.json([]); }
+  } catch (error) {
+    return listFault("/api/spare-parts", error, "تعذر تحميل قطع الغيار");
+  }
 }
 
 export async function POST(req: NextRequest) {
@@ -44,5 +47,7 @@ export async function POST(req: NextRequest) {
     `);
 
     return NextResponse.json({ success: true, data: (result as any).rows?.[0] }, { status: 201 });
-  } catch (e: any) { return NextResponse.json({ error: "حدث خطأ" }, { status: 500 }); }
+  } catch (e: any) {
+    console.error("POST /api/spare-parts error:", e);
+    return NextResponse.json({ error: "حدث خطأ" }, { status: 500 }); }
 }

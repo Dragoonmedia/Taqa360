@@ -3,6 +3,7 @@ import { db } from "@/db";
 import { verifyToken, revalidateSession } from "@/lib/auth";
 import { tenantClause, tenantOf, isGlobalUser, requireWrite, requireSection, requirePage } from "@/lib/guard";
 import { sql } from "drizzle-orm";
+import { listFault } from "@/lib/list-fault";
 
 export const dynamic = "force-dynamic";
 
@@ -108,8 +109,7 @@ export async function GET(req: NextRequest) {
 
     return NextResponse.json(formattedVehicles);
   } catch (error: any) {
-    console.error("GET Vehicles Error:", error);
-    return NextResponse.json([], { status: 200 });
+    return listFault("/api/vehicles", error, "تعذر تحميل السيارات");
   }
 }
 

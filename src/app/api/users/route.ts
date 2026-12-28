@@ -5,6 +5,7 @@ import { desc, eq, sql } from "drizzle-orm";
 import { verifyToken, revalidateSession } from "@/lib/auth";
 import bcrypt from "bcryptjs";
 import { sanitizeAccess } from "@/lib/user-access";
+import { listFault } from "@/lib/list-fault";
 
 export const dynamic = 'force-dynamic';
 
@@ -40,7 +41,7 @@ export async function GET(req: NextRequest) {
     // 🔒 كان بيرجّع حقل password (الـ hash) لكل المستخدمين — بنشيله قبل الإرسال
     return NextResponse.json(rows.map(({ password, ...safe }: any) => safe));
   } catch (error) {
-    return NextResponse.json([], { status: 200 });
+    return listFault("/api/users", error, "تعذر تحميل المستخدمين");
   }
 }
 
@@ -117,6 +118,7 @@ export async function POST(req: NextRequest) {
     if (String(error?.message).includes("unique")) {
       return NextResponse.json({ error: "اسم المستخدم مسجل مسبقاً" }, { status: 400 });
     }
+    console.error("POST /api/users error:", error);
     return NextResponse.json({ error: "فشل الإضافة" }, { status: 500 });
   }
 }

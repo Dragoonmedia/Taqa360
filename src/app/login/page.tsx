@@ -3,6 +3,7 @@ import React, { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useApp } from "@/context/AppContext";
 import { User, Lock, Eye, EyeOff, LogIn, Loader2, AlertCircle, Code2 } from "lucide-react";
+import { notify } from "@/lib/notify";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -52,7 +53,7 @@ export default function LoginPage() {
   // ✅ تعريف الدالة المفقودة التي تسببت في خطأ البناء
   const handleForgotPassword = (e: React.MouseEvent) => { 
     e.preventDefault(); 
-    alert("لاسترجاع كلمة المرور، يرجى التواصل مع المسؤول الرئيسي (Admin) لإعادة ضبطها."); 
+    notify("لاسترجاع كلمة المرور، يرجى التواصل مع المسؤول الرئيسي (Admin) لإعادة ضبطها."); 
   };
 
   return (

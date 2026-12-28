@@ -3,6 +3,7 @@
 import React, { useRef, useState } from "react";
 import * as XLSX from "xlsx";
 import { Upload, Loader2 } from "lucide-react";
+import { notify } from "@/lib/notify";
 
 interface ImportExcelButtonProps {
   onImport: (data: any[]) => unknown;
@@ -41,7 +42,7 @@ export default function ImportExcelButton({
       });
 
       if (!workbook.SheetNames || workbook.SheetNames.length === 0) {
-        alert("ملف الإكسيل لا يحتوي على أوراق عمل صالحة.");
+        notify("ملف الإكسيل لا يحتوي على أوراق عمل صالحة.");
         return;
       }
 
@@ -51,7 +52,7 @@ export default function ImportExcelButton({
       });
 
       if (!rawRows || rawRows.length === 0) {
-        alert("الملف فارغ ولا يحتوي على أي بيانات.");
+        notify("الملف فارغ ولا يحتوي على أي بيانات.");
         return;
       }
 
@@ -69,7 +70,7 @@ export default function ImportExcelButton({
       await onImport(cleanedData);
     } catch (err: any) {
       console.error("Excel Read Error:", err);
-      alert("حدث خطأ أثناء قراءة الملف: " + (err?.message || "يرجى اختيار ملف .xlsx صالح"));
+      notify("حدث خطأ أثناء قراءة الملف: " + (err?.message || "يرجى اختيار ملف .xlsx صالح"));
     } finally {
       setLoading(false);
       if (fileInputRef.current) fileInputRef.current.value = "";

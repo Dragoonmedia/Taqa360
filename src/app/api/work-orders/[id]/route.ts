@@ -63,7 +63,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
     return NextResponse.json({ success: true, id, sap_number: sap });
   } catch (error: any) {
     console.error("PUT /api/work-orders/[id] error:", error);
-    return NextResponse.json({ error: "Failed to update work order" }, { status: 500 });
+    return NextResponse.json({ error: "فشل تعديل أمر الشغل" }, { status: 500 });
   }
 }
 
@@ -86,7 +86,8 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
     if (before && !before.is_deleted) await logWorkOrder(user, "مسح", id, before, null);
 
     return NextResponse.json({ success: true });
-  } catch (error: any) {
-    return NextResponse.json({ error: "Failed to delete work order" }, { status: 500 });
+  } catch (error) {
+    console.error("/api/work-orders/[id] error:", error);
+    return NextResponse.json({ error: "فشل حذف أمر الشغل" }, { status: 500 });
   }
 }

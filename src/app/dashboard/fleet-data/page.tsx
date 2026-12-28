@@ -24,6 +24,9 @@ import {
   Square,
   ExternalLink
 } from "lucide-react";
+import { notify } from "@/lib/notify";
+import LoadError from "@/components/ui/LoadError";
+import { errorText, getList } from "@/lib/api";
 
 interface FleetRecord {
   id: string | number;
@@ -203,6 +206,7 @@ export default function FleetDataPage() {
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [allRecords, setAllRecords] = useState<FleetRecord[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
   const [importReport, setImportReport] = useState<ImportResult | null>(null);
 
   const [search, setSearch] = useState("");
@@ -228,159 +232,137 @@ export default function FleetDataPage() {
 
   const loadFleetData = useCallback(async () => {
     setLoading(true);
+    setLoadError("");
     try {
-      const [vehRes, woRes, oilRes, tireRes, fuelRes, inspRes] = await Promise.all([
-        fetch("/api/vehicles").catch(() => null),
-        fetch(`/api/work-orders?_t=${Date.now()}`, { cache: "no-store" }).catch(() => null),
-        fetch(`/api/oil-changes?_t=${Date.now()}`, { cache: "no-store" }).catch(() => null),
-        fetch("/api/tires").catch(() => null),
-        fetch(`/api/fuel?_t=${Date.now()}`, { cache: "no-store" }).catch(() => null),
-        fetch("/api/vehicle-inspections").catch(() => null)
+      const [vehRows, woList, oilList, tireList, fuelList, inspList] = await Promise.all([
+        getList("/api/vehicles"),
+        getList("/api/work-orders"),
+        getList("/api/oil-changes"),
+        getList("/api/tires"),
+        getList("/api/fuel"),
+        getList("/api/vehicle-inspections")
       ]);
 
       const list: FleetRecord[] = [];
 
-      if (vehRes && vehRes.ok) {
-        const vd = await vehRes.json();
-        setVehicles(Array.isArray(vd) ? vd : vd.data || []);
-      }
+      setVehicles(vehRows);
 
-      if (woRes && woRes.ok) {
-        const wod = await woRes.json();
-        const woList = Array.isArray(wod) ? wod : wod.data || [];
-        woList
-          .filter((w: any) => !w.is_deleted && w.status !== "deleted" && w.isDeleted !== 1)
-          .forEach((w: any) => {
-            const rawSap = extractSapFromRow(w) || w.sapNumber || w.sap_number || "-";
-            const rawCost = safeNum(w.cost ?? w.total_cost ?? w.totalCost ?? w.amount);
-            const rawDate = w.startDate || w.start_date || w.date || (w.createdAt ? w.createdAt.slice(0, 10) : "-");
-            const pNum = w.plateNumber || w.plate_number || "";
-            const mt = String(w.maintenanceType || w.maintenance_type || "");
-            const woSection: FleetRecord["section"] =
-              mt === "رسوم وتراخيص" ? "رسوم وتراخيص" : mt === "غسيل" ? "غسيل" : "صيانة";
+      woList
+        .filter((w: any) => !w.is_deleted && w.status !== "deleted" && w.isDeleted !== 1)
+        .forEach((w: any) => {
+          const rawSap = extractSapFromRow(w) || w.sapNumber || w.sap_number || "-";
+          const rawCost = safeNum(w.cost ?? w.total_cost ?? w.totalCost ?? w.amount);
+          const rawDate = w.startDate || w.start_date || w.date || (w.createdAt ? w.createdAt.slice(0, 10) : "-");
+          const pNum = w.plateNumber || w.plate_number || "";
+          const mt = String(w.maintenanceType || w.maintenance_type || "");
+          const woSection: FleetRecord["section"] =
+            mt === "رسوم وتراخيص" ? "رسوم وتراخيص" : mt === "غسيل" ? "غسيل" : "صيانة";
 
-            list.push({
-              id: `wo-${w.id}`,
-              rawId: w.id,
-              sapNumber: rawSap,
-              plateNumber: pNum,
-              date: rawDate,
-              section: woSection,
-              sectionKey: "work-orders",
-              title: w.maintenanceType || w.maintenance_type || "أمر صيانة",
-              description: w.description || w.workshop || "صيانة مركبة",
-              cost: rawCost,
-              status: w.status,
-              routeUrl: `/dashboard/work-orders?search=${encodeURIComponent(pNum)}`
-            });
+          list.push({
+            id: `wo-${w.id}`,
+            rawId: w.id,
+            sapNumber: rawSap,
+            plateNumber: pNum,
+            date: rawDate,
+            section: woSection,
+            sectionKey: "work-orders",
+            title: w.maintenanceType || w.maintenance_type || "أمر صيانة",
+            description: w.description || w.workshop || "صيانة مركبة",
+            cost: rawCost,
+            status: w.status,
+            routeUrl: `/dashboard/work-orders?search=${encodeURIComponent(pNum)}`
           });
-      }
+        });
 
-      if (oilRes && oilRes.ok) {
-        const oild = await oilRes.json();
-        const oilList = Array.isArray(oild) ? oild : oild.data || [];
-        oilList
-          .filter((o: any) => !o.is_deleted && o.isDeleted !== 1)
-          .forEach((o: any) => {
-            const rawSap = extractSapFromRow(o) || "-";
-            const rawCost = safeNum(o.cost ?? o.total_cost ?? o.totalCost ?? o.amount);
-            const rawDate = o.changeDate || o.change_date || o.date || (o.createdAt ? o.createdAt.slice(0, 10) : "-");
-            const pNum = o.plateNumber || o.plate_number || "";
+      oilList
+        .filter((o: any) => !o.is_deleted && o.isDeleted !== 1)
+        .forEach((o: any) => {
+          const rawSap = extractSapFromRow(o) || "-";
+          const rawCost = safeNum(o.cost ?? o.total_cost ?? o.totalCost ?? o.amount);
+          const rawDate = o.changeDate || o.change_date || o.date || (o.createdAt ? o.createdAt.slice(0, 10) : "-");
+          const pNum = o.plateNumber || o.plate_number || "";
 
-            list.push({
-              id: `oil-${o.id}`,
-              rawId: o.id,
-              sapNumber: rawSap,
-              plateNumber: pNum,
-              date: rawDate,
-              section: "زيوت",
-              sectionKey: "oil",
-              title: o.oilType || o.oil_type || "غيار زيت",
-              description: o.notes || `${o.oilBrand || o.brand || ""} - غيار عند ${safeNum(o.currentKm ?? o.current_km)} كم`,
-              cost: rawCost,
-              routeUrl: `/dashboard/oil-changes`
-            });
+          list.push({
+            id: `oil-${o.id}`,
+            rawId: o.id,
+            sapNumber: rawSap,
+            plateNumber: pNum,
+            date: rawDate,
+            section: "زيوت",
+            sectionKey: "oil",
+            title: o.oilType || o.oil_type || "غيار زيت",
+            description: o.notes || `${o.oilBrand || o.brand || ""} - غيار عند ${safeNum(o.currentKm ?? o.current_km)} كم`,
+            cost: rawCost,
+            routeUrl: `/dashboard/oil-changes`
           });
-      }
+        });
 
-      if (tireRes && tireRes.ok) {
-        const tired = await tireRes.json();
-        const tireList = Array.isArray(tired) ? tired : tired.data || [];
-        tireList
-          .filter((t: any) => !t.is_deleted && t.isDeleted !== 1)
-          .forEach((t: any) => {
-            const rawCost = safeNum(t.cost ?? t.total_cost ?? t.totalCost ?? t.amount);
-            const rawDate = t.installDate || t.install_date || t.date || (t.createdAt ? t.createdAt.slice(0, 10) : "-");
-            const pNum = t.plateNumber || t.plate_number || "";
+      tireList
+        .filter((t: any) => !t.is_deleted && t.isDeleted !== 1)
+        .forEach((t: any) => {
+          const rawCost = safeNum(t.cost ?? t.total_cost ?? t.totalCost ?? t.amount);
+          const rawDate = t.installDate || t.install_date || t.date || (t.createdAt ? t.createdAt.slice(0, 10) : "-");
+          const pNum = t.plateNumber || t.plate_number || "";
 
-            list.push({
-              id: `tire-${t.id}`,
-              rawId: t.id,
-              sapNumber: extractSapFromRow(t) || "-",
-              plateNumber: pNum,
-              date: rawDate,
-              section: "كاوتش",
-              sectionKey: "tires",
-              title: `كاوتش ${t.brand || ""}`,
-              description: t.notes || `مقاس: ${t.size || "-"}`,
-              cost: rawCost,
-              routeUrl: `/dashboard/oil-changes?tab=tires`
-            });
+          list.push({
+            id: `tire-${t.id}`,
+            rawId: t.id,
+            sapNumber: extractSapFromRow(t) || "-",
+            plateNumber: pNum,
+            date: rawDate,
+            section: "كاوتش",
+            sectionKey: "tires",
+            title: `كاوتش ${t.brand || ""}`,
+            description: t.notes || `مقاس: ${t.size || "-"}`,
+            cost: rawCost,
+            routeUrl: `/dashboard/oil-changes?tab=tires`
           });
-      }
+        });
 
-      if (fuelRes && fuelRes.ok) {
-        const fueld = await fuelRes.json();
-        const fuelList = Array.isArray(fueld) ? fueld : (fueld.data && Array.isArray(fueld.data) ? fueld.data : []);
-        fuelList
-          .filter((f: any) => !f.is_deleted && f.isDeleted !== 1)
-          .forEach((f: any) => {
-            const rawCost = safeNum(f.totalCost ?? f.total_cost ?? f.cost ?? f.amount ?? f.price);
-            const rawDate = f.fuelDate || f.fuel_date || f.date || f.fillDate || (f.createdAt ? f.createdAt.slice(0, 10) : "-");
-            const pNum = f.plateNumber || f.plate_number || "";
+      fuelList
+        .filter((f: any) => !f.is_deleted && f.isDeleted !== 1)
+        .forEach((f: any) => {
+          const rawCost = safeNum(f.totalCost ?? f.total_cost ?? f.cost ?? f.amount ?? f.price);
+          const rawDate = f.fuelDate || f.fuel_date || f.date || f.fillDate || (f.createdAt ? f.createdAt.slice(0, 10) : "-");
+          const pNum = f.plateNumber || f.plate_number || "";
 
-            list.push({
-              id: `fuel-${f.id}`,
-              rawId: f.id,
-              sapNumber: extractSapFromRow(f) || "-",
-              plateNumber: pNum,
-              date: rawDate,
-              section: "وقود",
-              sectionKey: "fuel",
-              title: `تموين ${f.fuelType || "وقود"}`,
-              description: f.notes || `${safeNum(f.liters ?? f.litres)} لتر - ${f.station || "محطة تموين معتمدة"}`,
-              cost: rawCost,
-              routeUrl: `/dashboard/fuel`
-            });
+          list.push({
+            id: `fuel-${f.id}`,
+            rawId: f.id,
+            sapNumber: extractSapFromRow(f) || "-",
+            plateNumber: pNum,
+            date: rawDate,
+            section: "وقود",
+            sectionKey: "fuel",
+            title: `تموين ${f.fuelType || "وقود"}`,
+            description: f.notes || `${safeNum(f.liters ?? f.litres)} لتر - ${f.station || "محطة تموين معتمدة"}`,
+            cost: rawCost,
+            routeUrl: `/dashboard/fuel`
           });
-      }
+        });
 
-      if (inspRes && inspRes.ok) {
-        const inspd = await inspRes.json();
-        const inspList = Array.isArray(inspd) ? inspd : inspd.data || [];
-        inspList
-          .filter((i: any) => !i.is_deleted && i.isDeleted !== 1)
-          .forEach((i: any) => {
-            list.push({
-              id: `insp-${i.id}`,
-              rawId: i.id,
-              sapNumber: "-",
-              plateNumber: i.plateNumber || i.plate_number || "",
-              date: i.inspectionDate || i.date || (i.createdAt ? i.createdAt.slice(0, 10) : "-"),
-              section: "فحص",
-              sectionKey: "inspection",
-              title: `فحص دوري (${i.result || "معتمد"})`,
-              description: i.notes || `فحص بواسطة: ${i.inspectorName || "مسؤول الفحص"}`,
-              cost: safeNum(i.cost),
-              routeUrl: `/dashboard/vehicle-inspection`
-            });
+      inspList
+        .filter((i: any) => !i.is_deleted && i.isDeleted !== 1)
+        .forEach((i: any) => {
+          list.push({
+            id: `insp-${i.id}`,
+            rawId: i.id,
+            sapNumber: "-",
+            plateNumber: i.plateNumber || i.plate_number || "",
+            date: i.inspectionDate || i.date || (i.createdAt ? i.createdAt.slice(0, 10) : "-"),
+            section: "فحص",
+            sectionKey: "inspection",
+            title: `فحص دوري (${i.result || "معتمد"})`,
+            description: i.notes || `فحص بواسطة: ${i.inspectorName || "مسؤول الفحص"}`,
+            cost: safeNum(i.cost),
+            routeUrl: `/dashboard/vehicle-inspection`
           });
-      }
+        });
 
       list.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
       setAllRecords(list);
     } catch (err) {
-      console.error("Failed to load fleet data:", err);
+      setLoadError(errorText(err));
     } finally {
       setLoading(false);
     }
@@ -439,7 +421,7 @@ export default function FleetDataPage() {
     if (isSapSheet(importedRows)) {
       const rows = normalizeSapRows(importedRows);
       if (rows.length === 0) {
-        alert("لم يتم العثور على صفوف صالحة في شيت SAP.");
+        notify("لم يتم العثور على صفوف صالحة في شيت SAP.");
         return;
       }
       try {
@@ -450,13 +432,13 @@ export default function FleetDataPage() {
         });
         const data = await res.json().catch(() => ({}));
         if (!res.ok) {
-          alert(data.error || "فشل استيراد الشيت");
+          notify(data.error || "فشل استيراد الشيت");
           return;
         }
         setImportReport(data as ImportResult);
         loadFleetData();
       } catch {
-        alert("خطأ في الاتصال بالخادم أثناء الاستيراد");
+        notify("خطأ في الاتصال بالخادم أثناء الاستيراد");
       }
       return;
     }
@@ -464,6 +446,7 @@ export default function FleetDataPage() {
     try {
       let updatedCount = 0;
       let addedCount = 0;
+      let failed = 0;
 
       for (const row of importedRows) {
         // ماسح ذكي لالتقاط رقم SAP من أي عمود في الشيت
@@ -514,7 +497,7 @@ export default function FleetDataPage() {
           const method = existingRecord && existingRecord.sectionKey === "fuel" ? "PUT" : "POST";
           const url = method === "PUT" ? `/api/fuel/${existingRecord?.rawId}` : "/api/fuel";
 
-          await fetch(url, {
+          const res = await fetch(url, {
             method,
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
@@ -540,13 +523,13 @@ export default function FleetDataPage() {
             })
           });
 
-          if (method === "PUT") updatedCount++; else addedCount++;
+          if (!res.ok) failed++; else if (method === "PUT") updatedCount++; else addedCount++;
 
         } else if (targetSection === "oil") {
           const method = existingRecord && existingRecord.sectionKey === "oil" ? "PUT" : "POST";
           const url = method === "PUT" ? `/api/oil-changes/${existingRecord?.rawId}` : "/api/oil-changes";
 
-          await fetch(url, {
+          const res = await fetch(url, {
             method,
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
@@ -574,13 +557,13 @@ export default function FleetDataPage() {
             })
           });
 
-          if (method === "PUT") updatedCount++; else addedCount++;
+          if (!res.ok) failed++; else if (method === "PUT") updatedCount++; else addedCount++;
 
         } else if (targetSection === "tires") {
           const method = existingRecord && existingRecord.sectionKey === "tires" ? "PUT" : "POST";
           const url = method === "PUT" ? `/api/tires/${existingRecord?.rawId}` : "/api/tires";
 
-          await fetch(url, {
+          const res = await fetch(url, {
             method,
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
@@ -601,14 +584,14 @@ export default function FleetDataPage() {
             })
           });
 
-          if (method === "PUT") updatedCount++; else addedCount++;
+          if (!res.ok) failed++; else if (method === "PUT") updatedCount++; else addedCount++;
 
         } else {
           // 🔧 توجيه أوامر الصيانة برقم SAP الكامل
           const method = existingRecord && existingRecord.sectionKey === "work-orders" ? "PUT" : "POST";
           const url = method === "PUT" ? `/api/work-orders/${existingRecord?.rawId}` : "/api/work-orders";
 
-          await fetch(url, {
+          const res = await fetch(url, {
             method,
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
@@ -636,15 +619,16 @@ export default function FleetDataPage() {
             })
           });
 
-          if (method === "PUT") updatedCount++; else addedCount++;
+          if (!res.ok) failed++; else if (method === "PUT") updatedCount++; else addedCount++;
         }
       }
 
-      alert(`تمت مزامنة الشيت بنجاح وفق القواعد الصارمة:\n- تم تحديث: ${updatedCount} معاملة مسجلة\n- تم تسجيل: ${addedCount} معاملة جديدة`);
+      if (failed) notify(`${failed} سطر ماتسجلوش. راجع الشيت وجرّب الناقص تاني.\n- تم تحديث: ${updatedCount} معاملة مسجلة\n- تم تسجيل: ${addedCount} معاملة جديدة`);
+      else notify(`تمت مزامنة الشيت بنجاح وفق القواعد الصارمة:\n- تم تحديث: ${updatedCount} معاملة مسجلة\n- تم تسجيل: ${addedCount} معاملة جديدة`, "success");
       loadFleetData();
     } catch (err) {
       console.error("Sync error:", err);
-      alert("حدث خطأ أثناء مزامنة بيانات الشيت.");
+      notify("حدث خطأ أثناء مزامنة بيانات الشيت.");
     }
   };
 
@@ -754,8 +738,11 @@ export default function FleetDataPage() {
     }
   ];
 
+  if (loadError && allRecords.length === 0) return <LoadError message={loadError} onRetry={loadFleetData} />;
+
   return (
     <div className="w-full space-y-6" dir="rtl">
+      <LoadError message={loadError} onRetry={loadFleetData} />
       {importReport && (
         <ImportReport result={importReport} userName={user?.name || user?.username} onClose={() => setImportReport(null)} />
       )}

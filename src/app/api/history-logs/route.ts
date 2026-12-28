@@ -4,6 +4,7 @@ import { sql } from "drizzle-orm";
 import { verifyToken, revalidateSession } from "@/lib/auth";
 import { powerOf, ROLE_POWER, requirePage, requireSection, tenantClause } from "@/lib/guard";
 import { WORK_ORDER_LOG } from "@/lib/work-order-log";
+import { listFault } from "@/lib/list-fault";
 
 export const dynamic = "force-dynamic";
 
@@ -42,7 +43,6 @@ export async function GET(req: NextRequest) {
     const rows = (raw as any).rows || raw || [];
     return NextResponse.json(rows);
   } catch (error) {
-    console.error("GET History Logs Error:", error);
-    return NextResponse.json([], { status: 200 });
+    return listFault("/api/history-logs", error, "تعذر تحميل السجل");
   }
 }

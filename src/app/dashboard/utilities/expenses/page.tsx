@@ -7,6 +7,8 @@ import ExportExcelButton from "@/components/ExportExcelButton";
 import { Card, PageTitle, inputAuto, inputCls, btnPrimary, btnSoft, send, Loading, Empty, fmt, useData, SOURCES } from "@/components/utilities/ui";
 import ExpenseForm, { type ExpenseDraft } from "@/components/utilities/ExpenseForm";
 import { useAreaOptions, useCenters, useSites, useExpenseTypes } from "@/components/utilities/useLookups";
+import { askConfirm, notify } from "@/lib/notify";
+import LoadError from "@/components/ui/LoadError";
 
 interface Row {
   id: number; source: string; reconciliation_id: number | null; cost_center_id: number | null; site_id: number | null; meter_id: number | null;
@@ -56,8 +58,8 @@ export default function ExpensesPage() {
   }, [rows, groupBy]);
 
   const remove = async (r: Row) => {
-    if (!confirm("حذف البند؟")) return;
-    try { await send(`/api/utilities/expenses?id=${r.id}`, "DELETE"); reload(); } catch (e: any) { alert(e.message); }
+    if (!(await askConfirm("حذف البند؟"))) return;
+    try { await send(`/api/utilities/expenses?id=${r.id}`, "DELETE"); reload(); } catch (e: any) { notify(e.message); }
   };
 
   const excel = rows.map((r) => ({
@@ -150,7 +152,7 @@ export default function ExpensesPage() {
       )}
 
       <Card className="overflow-x-auto">
-        {loading ? <Loading /> : error ? <Empty text={error} /> : rows.length === 0 ? <Empty text="مفيش مصروفات بالفلتر ده" /> : (
+        {loading ? <Loading /> : error ? <LoadError message={error} onRetry={reload} /> : rows.length === 0 ? <Empty text="مفيش مصروفات بالفلتر ده" /> : (
           <table className="w-full text-right text-xs">
             <thead className="bg-blue-950 text-white font-black">
               <tr>{["التاريخ", "المصدر", "مركز التكلفة", "الموقع", "النوع", "البيان", "الإجمالي", "ضريبة", "زيادة+ق.م", "الصافي", "", ""].map((h, i) => <th key={i} className="py-3 px-2.5 whitespace-nowrap">{h}</th>)}</tr>

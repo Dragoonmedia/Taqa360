@@ -15,6 +15,9 @@ import {
   Pencil, 
   Trash2 
 } from "lucide-react";
+import { notify } from "@/lib/notify";
+import LoadError from "@/components/ui/LoadError";
+import { errorText, getList } from "@/lib/api";
 
 const safeNum = (val: any) => { 
   if (val === null || val === undefined) return 0;
@@ -68,6 +71,7 @@ export default function OilChangesPage() {
   const [tires, setTires] = useState<any[]>([]);
   const [vehicles, setVehicles] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
   const [activeTab, setActiveTab] = useState<"oil" | "tires">("oil");
 
   const [modalOpen, setModalOpen] = useState(false);
@@ -83,19 +87,18 @@ export default function OilChangesPage() {
 
   const loadData = useCallback(async () => {
     setLoading(true);
+    setLoadError("");
     try {
       const [resOil, resVeh, resTires] = await Promise.all([
-        fetch("/api/oil-changes").then(r => r.ok ? r.json() : []).catch(() => []),
-        fetch("/api/vehicles").then(r => r.ok ? r.json() : []).catch(() => []),
-        fetch("/api/tires").then(r => r.ok ? r.json() : []).catch(() => [])
+        getList("/api/oil-changes"),
+        getList("/api/vehicles"),
+        getList("/api/tires")
       ]);
-      setTires(Array.isArray(resTires) ? resTires : []);
-
-      const raw = Array.isArray(resOil) ? resOil : (resOil?.data || []);
-      setData(raw.map(normalizeOilRecord));
-      setVehicles(Array.isArray(resVeh) ? resVeh : []);
+      setTires(resTires);
+      setData(resOil.map(normalizeOilRecord));
+      setVehicles(resVeh);
     } catch (e) {
-      console.error(e);
+      setLoadError(errorText(e));
     } finally {
       setLoading(false);
     }
@@ -142,7 +145,7 @@ export default function OilChangesPage() {
       };
 
       if (!editing.id && !editing.plateNumber) {
-        alert("اختر السيارة أولاً");
+        notify("اختر السيارة أولاً");
         return;
       }
       // سجل موجود -> تعديل، سجل جديد -> إضافة
@@ -156,10 +159,10 @@ export default function OilChangesPage() {
         setModalOpen(false);
         loadData();
       } else {
-        alert("حدث خطأ أثناء حفظ التعديل");
+        notify("حدث خطأ أثناء حفظ التعديل");
       }
     } catch {
-      alert("خطأ في الاتصال بالخادم");
+      notify("خطأ في الاتصال بالخادم");
     } finally {
       setSaving(false);
     }
@@ -217,8 +220,11 @@ export default function OilChangesPage() {
       <span className="text-gray-400 text-xs">-</span>
     );
 
+  if (loadError && data.length === 0 && tires.length === 0) return <LoadError message={loadError} onRetry={loadData} />;
+
   return (
     <div className="w-full space-y-6" dir="rtl">
+      <LoadError message={loadError} onRetry={loadData} />
       <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
         <div className="bg-gradient-to-r from-blue-900 to-blue-700 text-white p-5 rounded-2xl shadow-sm flex items-center justify-between">
           <div>

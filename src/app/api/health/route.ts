@@ -1,12 +1,9 @@
 import { NextResponse } from "next/server";
-import { db } from "@/db";
-import { sql } from "drizzle-orm";
 
-export async function GET() {
-  try {
-    await db.execute(sql`SELECT 1`);
-    return NextResponse.json({ status: "ok", app: "TAQA 360", timestamp: new Date().toISOString() });
-  } catch {
-    return NextResponse.json({ status: "error" }, { status: 500 });
-  }
+export const dynamic = "force-dynamic";
+
+// بترد إن السيرفر شغال من غير ما تفتح الداتا بيز، عشان الفحص المتكرر مايصحّيش Neon ويستهلك ساعاته.
+// عطل الداتا بيز نفسه بيبان جوه الصفحات برسالة وزرار «جرّب تاني».
+export function GET() {
+  return NextResponse.json({ status: "ok", app: "TAQA 360", timestamp: new Date().toISOString() });
 }

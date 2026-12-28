@@ -27,7 +27,7 @@ export async function POST(req: NextRequest) {
     }
 
     const key = throttleKey(req, username);
-    if (isLocked(key)) {
+    if (await isLocked(key)) {
       return NextResponse.json({ error: "محاولات كتير غلط. حاول تاني بعد 15 دقيقة" }, { status: 429 });
     }
 
@@ -36,26 +36,24 @@ export async function POST(req: NextRequest) {
 
     if (!user) {
       try { await bcrypt.compare(password, DUMMY_HASH); } catch {}
-      registerFailure(key);
+      await registerFailure(key);
       return NextResponse.json({ error: "اسم المستخدم أو كلمة المرور غير صحيحة" }, { status: 401 });
     }
 
+    // 🔒 الباسورد بيتقارن بالمشفّر بس. كان فيه سطر بيقبل النص المخزّن نفسه كأنه باسورد، واتشال:
+    // لو نسخة من الداتا اتسربت، النص المشفّر مابيدخّلش حد.
     let isPasswordValid = false;
-    try { isPasswordValid = await bcrypt.compare(password, user.password); } catch { isPasswordValid = false; }
-
-    if (!isPasswordValid && (user.password === password || user.password === String(password))) {
-      isPasswordValid = true;
-      try {
-        const hashed = await bcrypt.hash(password, 10);
-        await db.update(users).set({ password: hashed }).where(eq(users.id, user.id));
-      } catch (err) {}
+    try {
+      isPasswordValid = await bcrypt.compare(password, user.password);
+    } catch (e) {
+      console.error("login compare:", e);
     }
 
     if (!isPasswordValid) {
-      registerFailure(key);
+      await registerFailure(key);
       return NextResponse.json({ error: "اسم المستخدم أو كلمة المرور غير صحيحة" }, { status: 401 });
     }
-    clearFailures(key);
+    await clearFailures(key);
 
     let perms: string[] = [];
     try { perms = JSON.parse(user.permissions || "[]"); } catch {}
@@ -94,6 +92,7 @@ export async function POST(req: NextRequest) {
 
     return response;
   } catch (error: any) {
+    console.error("POST /api/auth/login error:", error);
     return NextResponse.json({ error: "حدث خطأ أثناء تسجيل الدخول" }, { status: 500 });
   }
 }

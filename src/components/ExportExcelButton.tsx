@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import { Download, Loader2 } from "lucide-react";
 import { exportToExcel } from "@/lib/excel";
+import { notify } from "@/lib/notify";
 
 interface ExportExcelButtonProps {
   data: any[];
@@ -22,7 +23,7 @@ export default function ExportExcelButton({
 
   const handleExport = async () => {
     if (!data || data.length === 0) {
-      alert("لا توجد بيانات متاحة لتصديرها حالياً.");
+      notify("لا توجد بيانات متاحة لتصديرها حالياً.");
       return;
     }
 
@@ -31,7 +32,7 @@ export default function ExportExcelButton({
       await exportToExcel(data, fileName);
     } catch (err: any) {
       console.error("Export Excel Error:", err);
-      alert("حدث خطأ أثناء تحميل الملف: " + (err?.message || "يرجى المحاولة مرة أخرى"));
+      notify("حدث خطأ أثناء تحميل الملف: " + (err?.message || "يرجى المحاولة مرة أخرى"));
     } finally {
       setLoading(false);
     }

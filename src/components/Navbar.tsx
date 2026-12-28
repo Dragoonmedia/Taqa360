@@ -16,6 +16,7 @@ import {
   CheckCheck,
   X
 } from "lucide-react";
+import { askConfirm } from "@/lib/notify";
 
 export default function Navbar(_props: { onToggleSidebar?: () => void } = {}) {
   const router = useRouter();
@@ -165,10 +166,12 @@ export default function Navbar(_props: { onToggleSidebar?: () => void } = {}) {
   const unreadCount = notifications.filter((n) => !readNotifIds.includes(n.id)).length;
 
   const handleLogout = async () => {
-    if (!confirm("هل أنت متأكد من رغبتك في تسجيل الخروج؟")) return;
+    if (!(await askConfirm("هل أنت متأكد من رغبتك في تسجيل الخروج؟"))) return;
     try {
       await fetch("/api/auth/logout", { method: "POST" });
-    } catch (err) {}
+    } catch (err) {
+      console.error("logout:", err);
+    }
     try {
       localStorage.removeItem("fleet360_token");
       document.cookie =

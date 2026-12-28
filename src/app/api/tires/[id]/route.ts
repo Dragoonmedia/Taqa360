@@ -36,7 +36,8 @@ export async function GET(req: NextRequest, ctx: Ctx) {
     `)) as any).rows || [];
     if (!rows[0]) return NextResponse.json({ error: "السجل غير موجود" }, { status: 404 });
     return NextResponse.json(rows[0]);
-  } catch {
+  } catch (error) {
+    console.error("/api/tires/[id] error:", error);
     return NextResponse.json({ error: "حدث خطأ أثناء جلب البيانات" }, { status: 500 });
   }
 }
@@ -67,7 +68,8 @@ export async function PUT(req: NextRequest, ctx: Ctx) {
     `)) as any).rows || [];
     if (!rows[0]) return NextResponse.json({ error: "السجل غير موجود" }, { status: 404 });
     return NextResponse.json({ success: true, id });
-  } catch {
+  } catch (error) {
+    console.error("/api/tires/[id] error:", error);
     return NextResponse.json({ error: "فشل التعديل" }, { status: 500 });
   }
 }
@@ -87,7 +89,8 @@ export async function DELETE(req: NextRequest, ctx: Ctx) {
     `)) as any).rows || [];
     if (!rows[0]) return NextResponse.json({ error: "العنصر غير موجود" }, { status: 404 });
     return NextResponse.json({ success: true, deletedId: id });
-  } catch {
+  } catch (error) {
+    console.error("/api/tires/[id] error:", error);
     return NextResponse.json({ error: "فشل الحذف" }, { status: 500 });
   }
 }

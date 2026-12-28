@@ -44,7 +44,9 @@ export async function PUT(
       try {
         const found = await db.select().from(vehicles).where(and(eq(vehicles.plateNumber, plateNumber), isGlobalUser(user) ? undefined : sql`COALESCE(${vehicles.tenantId}, 'master') = ${tenantOf(user)}`)).limit(1);
         if (found[0]?.id) vehicleId = found[0].id;
-      } catch {}
+      } catch (e) {
+        console.error("fuel: vehicle lookup failed:", e);
+      }
     }
 
     const liters = Number(b.liters) || 0;
@@ -74,11 +76,14 @@ export async function PUT(
           UPDATE vehicles SET current_km = GREATEST(COALESCE(current_km, 0), ${odometer})
           WHERE id = ${vehicleId} AND ${tenantClause(user)}
         `);
-      } catch {}
+      } catch (e) {
+        console.error("fuel: vehicle km update failed:", e);
+      }
     }
 
     return NextResponse.json({ success: true, data: row });
-  } catch (e: any) {
+  } catch (e) {
+    console.error("/api/fuel/[id] error:", e);
     return NextResponse.json({ error: "فشل التعديل" }, { status: 500 });
   }
 }
@@ -96,7 +101,8 @@ export async function DELETE(
     const { id } = await ctx.params;
     await db.delete(fuelRecords).where(and(eq(fuelRecords.id, Number(id)), isGlobalUser(user) ? undefined : sql`COALESCE(${fuelRecords.tenantId}, 'master') = ${tenantOf(user)}`));
     return NextResponse.json({ success: true });
-  } catch (e: any) {
+  } catch (e) {
+    console.error("/api/fuel/[id] error:", e);
     return NextResponse.json({ error: "فشل الحذف" }, { status: 500 });
   }
 }

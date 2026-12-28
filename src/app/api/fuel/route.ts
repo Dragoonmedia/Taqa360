@@ -4,6 +4,7 @@ import { fuelRecords, vehicles } from "@/db/schema";
 import { eq, sql } from "drizzle-orm";
 import { verifyToken, revalidateSession } from "@/lib/auth";
 import { tenantOf, requireWrite, requireSection, requirePage } from "@/lib/guard";
+import { listFault } from "@/lib/list-fault";
 
 export const dynamic = 'force-dynamic';
 
@@ -18,7 +19,9 @@ export async function GET(req: NextRequest) {
     const noAccess = requireSection(user, "fleet"); if (noAccess) return noAccess;
     const raw = await db.execute(sql`SELECT * FROM fuel_records WHERE tenant_id = ${tenantOf(user)} AND is_deleted = 0 ORDER BY id DESC`);
     return NextResponse.json((raw as any).rows || raw || []);
-  } catch (error) { return NextResponse.json([], { status: 200 }); }
+  } catch (error) {
+    return listFault("/api/fuel", error, "تعذر تحميل سجلات الوقود");
+  }
 }
 
 export async function POST(req: NextRequest) {
@@ -47,7 +50,7 @@ export async function POST(req: NextRequest) {
     
     // ⚡ تحديث عداد السيارة
     if (vehicleId && odometerNum > 0) {
-      try { await db.execute(sql`UPDATE vehicles SET current_km = GREATEST(COALESCE(current_km, 0), ${odometerNum}) WHERE id = ${vehicleId} AND tenant_id = ${tenantOf(user)}`); } catch {}
+      try { await db.execute(sql`UPDATE vehicles SET current_km = GREATEST(COALESCE(current_km, 0), ${odometerNum}) WHERE id = ${vehicleId} AND tenant_id = ${tenantOf(user)}`); } catch (e) { console.error("fuel: vehicle km update failed:", e); }
     }
 
     // ⚡ تسجيل الحركة في الـ Audit Log أوتوماتيكياً
@@ -60,6 +63,7 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ success: true, data: (result as any).rows?.[0] }, { status: 201 });
   } catch (error: any) {
+    console.error("POST /api/fuel error:", error);
     return NextResponse.json({ error: "فشل الحفظ" }, { status: 500 });
   }
 }

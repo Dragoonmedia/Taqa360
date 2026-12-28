@@ -7,6 +7,9 @@ import ExportExcelButton from "@/components/ExportExcelButton";
 import { Users, UserPlus, ShieldCheck, UserCheck, Lock, Save, X, Loader2, Network, ShieldAlert } from "lucide-react";
 import UserAccessEditor, { parseAccess, type AccessValue } from "@/components/UserAccessEditor";
 import { SECTION_LABELS } from "@/lib/sections";
+import { askConfirm, notify } from "@/lib/notify";
+import LoadError from "@/components/ui/LoadError";
+import { deleteAt, errorText, getList } from "@/lib/api";
 
 interface User { id: number; username: string; name: string; role: string; permissions: string; tenantId: string; createdAt: string; sections?: string | null; areaIds?: string | null; hiddenPages?: string | null; }
 
@@ -27,6 +30,7 @@ export default function UsersPage() {
   const { user: currentUser } = useApp();
   const [data, setData] = useState<User[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<any>(emptyUser);
   const [isEdit, setIsEdit] = useState(false);
@@ -39,8 +43,9 @@ export default function UsersPage() {
   
   const load = useCallback(async () => {
     setLoading(true);
-    try { const res = await fetch("/api/users"); const d = await res.json(); setData(Array.isArray(d) ? d : []); } 
-    catch (e) {} finally { setLoading(false); }
+    setLoadError("");
+    try { setData(await getList("/api/users")); }
+    catch (e) { setLoadError(errorText(e)); } finally { setLoading(false); }
   }, []);
 
   useEffect(() => { if (hasAccess) load(); }, [hasAccess, load]);
@@ -60,24 +65,27 @@ export default function UsersPage() {
   const handleSave = async () => {
     if (saving) return; setSaving(true);
     try {
-      if (access.sections && access.sections.length === 0) { alert("اختار قسم واحد على الأقل"); setSaving(false); return; }
+      if (access.sections && access.sections.length === 0) { notify("اختار قسم واحد على الأقل"); setSaving(false); return; }
       const payload = { ...editing, permissions: JSON.stringify(selectedPerms), sections: access.sections, areaIds: access.areaIds, hiddenPages: access.hiddenPages };
       const res = await fetch(isEdit ? `/api/users/${editing.id}` : "/api/users", { method: isEdit ? "PUT" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
       const resData = await res.json().catch(()=>({}));
-      if (res.ok) { setModalOpen(false); load(); } else { alert(resData.error || "خطأ بالحفظ"); }
-    } catch { alert("خطأ اتصال"); } finally { setSaving(false); }
+      if (res.ok) { setModalOpen(false); load(); } else { notify(resData.error || "خطأ بالحفظ"); }
+    } catch { notify("خطأ اتصال"); } finally { setSaving(false); }
   };
 
   const handleDelete = async (row: User) => {
-    if (row.id === currentUser?.userId) return alert("لا يمكنك حذف حسابك!");
-    if (confirm("حذف؟")) { await fetch(`/api/users/${row.id}`, { method: "DELETE" }); load(); }
+    if (row.id === currentUser?.userId) return notify("لا يمكنك حذف حسابك!");
+    if (await askConfirm("حذف؟")) { await deleteAt(`/api/users/${row.id}`); load(); }
   };
 
   const togglePerm = (key: string) => setSelectedPerms(prev => prev.includes(key) ? prev.filter(p => p !== key) : [...prev, key]);
   const excelData = data.map((u) => ({"اسم المستخدم": u.username, "الاسم الكامل": u.name, "الدور": u.role, "الفرع/المنطقة": u.tenantId}));
 
+  if (loadError && data.length === 0) return <LoadError message={loadError} onRetry={load} />;
+
   return (
     <div className="w-full space-y-6" dir="rtl">
+      <LoadError message={loadError} onRetry={load} />
       
       <div className="flex flex-col md:flex-row justify-between gap-4 bg-white p-5 rounded-2xl shadow-sm border border-gray-200">
         <div className="flex items-center gap-3"><div className="p-3 bg-teal-50 text-teal-600 rounded-xl"><Users size={24} /></div><div><h1 className="text-xl font-black text-gray-900">إدارة المستخدمين والفروع</h1><p className="text-sm text-gray-500">إجمالي {data.length} مستخدم</p></div></div>

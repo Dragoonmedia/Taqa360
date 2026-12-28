@@ -8,6 +8,8 @@ import {
   Card, PageTitle, inputAuto, Dialog, Field, inputCls, btnPrimary, btnSoft, send, Loading, Empty, Attachments, METER_TYPES, BILLING_TYPES,
 } from "@/components/utilities/ui";
 import { useAreaOptions, useSites, type SiteRow, type MeterRow } from "@/components/utilities/useLookups";
+import { askConfirm, notify } from "@/lib/notify";
+import LoadError from "@/components/ui/LoadError";
 
 const SITE_TYPES = ["مقر", "محطة", "مخزن", "ورشة", "أخرى"];
 const emptySite = { name: "", area_id: "", site_type: "مقر", address: "", aliases: "", notes: "" };
@@ -36,14 +38,14 @@ export default function SitesPage() {
   }, [sites, q, areaFilter, typeFilter]);
 
   const saveSite = async () => {
-    if (!siteForm.name.trim()) return alert("اسم الموقع مطلوب");
+    if (!siteForm.name.trim()) return notify("اسم الموقع مطلوب");
     setSaving(true);
     try {
       const body = { ...siteForm, area_id: siteForm.area_id || null };
       await send("/api/utilities/sites", siteForm.id ? "PUT" : "POST", body);
       setSiteForm(null);
       reload();
-    } catch (e: any) { alert(e.message); } finally { setSaving(false); }
+    } catch (e: any) { notify(e.message); } finally { setSaving(false); }
   };
 
   const saveMeter = async () => {
@@ -52,16 +54,16 @@ export default function SitesPage() {
       await send("/api/utilities/meters", meterForm.id ? "PUT" : "POST", meterForm);
       setMeterForm(null);
       reload();
-    } catch (e: any) { alert(e.message); } finally { setSaving(false); }
+    } catch (e: any) { notify(e.message); } finally { setSaving(false); }
   };
 
   const del = async (url: string, label: string) => {
-    if (!confirm(`حذف ${label}؟`)) return;
-    try { await send(url, "DELETE"); reload(); } catch (e: any) { alert(e.message); }
+    if (!(await askConfirm(`حذف ${label}؟`))) return;
+    try { await send(url, "DELETE"); reload(); } catch (e: any) { notify(e.message); }
   };
 
   const toggleSite = async (s: SiteRow) => {
-    try { await send("/api/utilities/sites", "PUT", { id: s.id, is_active: !s.is_active }); reload(); } catch (e: any) { alert(e.message); }
+    try { await send("/api/utilities/sites", "PUT", { id: s.id, is_active: !s.is_active }); reload(); } catch (e: any) { notify(e.message); }
   };
 
   const excel = shown.flatMap((s) =>
@@ -95,7 +97,7 @@ export default function SitesPage() {
         </select>
       </Card>
 
-      {loading ? <Loading /> : error ? <Empty text={error} /> : shown.length === 0 ? (
+      {loading ? <Loading /> : error ? <LoadError message={error} onRetry={reload} /> : shown.length === 0 ? (
         <Card><Empty text="مفيش مواقع. ضيف موقع أو استورد شيت Data من صفحة الاستيراد." /></Card>
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">

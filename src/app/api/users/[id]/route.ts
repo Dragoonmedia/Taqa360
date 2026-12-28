@@ -110,17 +110,17 @@ export async function PUT(req: NextRequest, context: { params: Promise<{ id: str
       // تغيير الباسورد بتاعك إنت لازم معاه الباسورد القديم، عشان جهاز مفتوح مايكفيش لوحده
       if (isSelf) {
         const lockKey = `pw:${targetUserId}`;
-        if (isLocked(lockKey)) {
+        if (await isLocked(lockKey)) {
           return NextResponse.json({ error: "محاولات كتير غلط. حاول تاني بعد 15 دقيقة" }, { status: 429 });
         }
         const current = String(body.currentPassword || "").trim();
         if (!current) return NextResponse.json({ error: "اكتب الباسورد القديم الأول" }, { status: 400 });
         const ok = await bcrypt.compare(current, String(targetUser.password || "")).catch(() => false);
         if (!ok) {
-          registerFailure(lockKey);
+          await registerFailure(lockKey);
           return NextResponse.json({ error: "الباسورد القديم مش صحيح" }, { status: 400 });
         }
-        clearFailures(lockKey);
+        await clearFailures(lockKey);
       }
       updateData.password = await bcrypt.hash(newPassword, 10);
     }

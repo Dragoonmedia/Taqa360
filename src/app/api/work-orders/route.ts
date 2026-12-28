@@ -59,7 +59,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json(rows);
   } catch (error: any) {
     console.error("GET work-orders error:", error);
-    return NextResponse.json({ error: "API Error" }, { status: 500 });
+    return NextResponse.json({ error: "تعذر تحميل أوامر الشغل" }, { status: 500 });
   }
 }
 
@@ -101,7 +101,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ success: true, data: (result as any).rows?.[0] });
   } catch (error: any) {
     console.error("POST work-orders error:", error);
-    return NextResponse.json({ error: "Failed to create work order" }, { status: 500 });
+    return NextResponse.json({ error: "فشل إضافة أمر الشغل" }, { status: 500 });
   }
 }
 
@@ -151,6 +151,6 @@ export async function PUT(req: NextRequest) {
     return NextResponse.json({ success: true, id, sap_number: sap });
   } catch (error: any) {
     console.error("PUT work-orders error:", error);
-    return NextResponse.json({ error: "Failed to update work order" }, { status: 500 });
+    return NextResponse.json({ error: "فشل تعديل أمر الشغل" }, { status: 500 });
   }
 }

@@ -3,6 +3,7 @@ import { db } from "@/db";
 import { sql } from "drizzle-orm";
 import { verifyToken, revalidateSession } from "@/lib/auth";
 import { requireSection } from "@/lib/guard";
+import { listFault } from "@/lib/list-fault";
 
 export const dynamic = "force-dynamic";
 
@@ -45,7 +46,6 @@ export async function GET(req: NextRequest) {
 
     return NextResponse.json(rows);
   } catch (error) {
-    console.error("GET Approvals Error:", error);
-    return NextResponse.json([], { status: 200 });
+    return listFault("/api/approvals", error, "تعذر تحميل الطلبات");
   }
 }

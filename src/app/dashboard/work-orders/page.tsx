@@ -20,6 +20,9 @@ import {
   FileText,
   History
 } from "lucide-react";
+import { askConfirm, notify } from "@/lib/notify";
+import LoadError from "@/components/ui/LoadError";
+import { deleteAt, errorText, getList } from "@/lib/api";
 
 const safeNum = (val: any) => { 
   if (val === null || val === undefined) return 0;
@@ -130,6 +133,7 @@ export default function WorkOrdersPage() {
   const [data, setData] = useState<any[]>([]);
   const [vehicles, setVehicles] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
   const [activeTab, setActiveTab] = useState<"active" | "deleted">("active");
 
   const [modalOpen, setModalOpen] = useState(false);
@@ -151,18 +155,17 @@ export default function WorkOrdersPage() {
 
   const loadData = useCallback(async () => {
     setLoading(true);
+    setLoadError("");
     try {
       const [resOrders, resVeh] = await Promise.all([
-        fetch(`/api/work-orders?_t=${Date.now()}`, { cache: "no-store" }).then(r => r.json()).catch(() => []),
-        fetch("/api/vehicles").then(r => r.json()).catch(() => [])
+        getList("/api/work-orders"),
+        getList("/api/vehicles")
       ]);
 
-      const rawOrders = Array.isArray(resOrders) ? resOrders : (resOrders?.data || []);
-      const rawVeh = Array.isArray(resVeh) ? resVeh : [];
-      setData(rawOrders.map(normalizeOrder));
-      setVehicles(rawVeh);
+      setData(resOrders.map(normalizeOrder));
+      setVehicles(resVeh);
     } catch (e) {
-      console.error(e);
+      setLoadError(errorText(e));
     } finally {
       setLoading(false);
     }
@@ -177,6 +180,7 @@ export default function WorkOrdersPage() {
 
     try {
       let count = 0;
+      let failed = 0;
       for (const row of importedRows) {
         const sap = extractSap(row);
         const plate = String(
@@ -189,7 +193,7 @@ export default function WorkOrdersPage() {
 
         if (!plate) continue;
 
-        await fetch("/api/work-orders", {
+        const res = await fetch("/api/work-orders", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -203,13 +207,14 @@ export default function WorkOrdersPage() {
             status: "completed"
           })
         });
-        count++;
+        if (res.ok) count++; else failed++;
       }
 
-      alert(`تم استيراد وتحديث ${count} أمر صيانة بنجاح.`);
+      if (failed) notify(`اتسجل ${count} أمر صيانة، و${failed} ماتسجلوش. راجع الشيت وجرّب الناقص تاني.`);
+      else notify(`تم استيراد وتحديث ${count} أمر صيانة بنجاح.`, "success");
       loadData();
     } catch (err) {
-      alert("حدث خطأ أثناء استيراد البيانات");
+      notify("حدث خطأ أثناء استيراد البيانات");
     }
   };
 
@@ -275,18 +280,18 @@ export default function WorkOrdersPage() {
         setModalOpen(false);
         loadData();
       } else {
-        alert("حدث خطأ أثناء حفظ أمر الصيانة");
+        notify("حدث خطأ أثناء حفظ أمر الصيانة");
       }
     } catch {
-      alert("خطأ في الاتصال بالخادم");
+      notify("خطأ في الاتصال بالخادم");
     } finally {
       setSaving(false);
     }
   };
 
   const handleDelete = async (id: number) => {
-    if (confirm("هل أنت متأكد من حذف أمر الصيانة؟")) {
-      await fetch(`/api/work-orders/${id}`, { method: "DELETE" });
+    if (await askConfirm("هل أنت متأكد من حذف أمر الصيانة؟")) {
+      await deleteAt(`/api/work-orders/${id}`);
       loadData();
     }
   };
@@ -323,8 +328,11 @@ export default function WorkOrdersPage() {
   const activeOrdersCount = data.filter(r => !(r.isDeleted === 1 || r.is_deleted === 1)).length;
   const openOrdersCount = data.filter(r => r.status === "pending" || r.status === "open").length;
 
+  if (loadError && data.length === 0) return <LoadError message={loadError} onRetry={loadData} />;
+
   return (
     <div className="w-full space-y-6" dir="rtl">
+      <LoadError message={loadError} onRetry={loadData} />
       <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
         <div className="bg-gradient-to-r from-blue-900 to-blue-700 text-white p-5 rounded-2xl shadow-sm flex items-center justify-between">
           <div>

@@ -4,6 +4,8 @@ import { Map as MapIcon, Plus, Pencil, Trash2, ChevronLeft, Power } from "lucide
 import { useApp } from "@/context/AppContext";
 import { canWrite } from "@/lib/permissions";
 import { Card, PageTitle, Dialog, Field, inputCls, btnPrimary, btnSoft, useData, send, Loading, Empty } from "@/components/utilities/ui";
+import { askConfirm, notify } from "@/lib/notify";
+import LoadError from "@/components/ui/LoadError";
 
 interface Area {
   id: number;
@@ -43,7 +45,7 @@ export default function AreasPage() {
   const parentName = (id: number | null) => areas.find((a) => a.id === id)?.name;
 
   const save = async () => {
-    if (!form || !form.name.trim()) return alert("اكتب اسم المنطقة");
+    if (!form || !form.name.trim()) return notify("اكتب اسم المنطقة");
     setSaving(true);
     try {
       if (form.id) await send("/api/utilities/areas", "PUT", { id: form.id, name: form.name, sort_order: form.sort_order });
@@ -51,18 +53,18 @@ export default function AreasPage() {
       setForm(null);
       reload();
     } catch (e: any) {
-      alert(e.message);
+      notify(e.message);
     } finally {
       setSaving(false);
     }
   };
 
   const toggle = async (a: Area) => {
-    try { await send("/api/utilities/areas", "PUT", { id: a.id, is_active: !a.is_active }); reload(); } catch (e: any) { alert(e.message); }
+    try { await send("/api/utilities/areas", "PUT", { id: a.id, is_active: !a.is_active }); reload(); } catch (e: any) { notify(e.message); }
   };
   const remove = async (a: Area) => {
-    if (!confirm(`حذف "${a.name}"؟`)) return;
-    try { await send(`/api/utilities/areas?id=${a.id}`, "DELETE"); reload(); } catch (e: any) { alert(e.message); }
+    if (!(await askConfirm(`حذف "${a.name}"؟`))) return;
+    try { await send(`/api/utilities/areas?id=${a.id}`, "DELETE"); reload(); } catch (e: any) { notify(e.message); }
   };
 
   return (
@@ -76,7 +78,7 @@ export default function AreasPage() {
       </PageTitle>
 
       <Card className="p-3">
-        {loading ? <Loading /> : error ? <Empty text={error} /> : tree.length === 0 ? (
+        {loading ? <Loading /> : error ? <LoadError message={error} onRetry={reload} /> : tree.length === 0 ? (
           <Empty text="لسه مفيش مناطق. ابدأ بإضافة منطقة رئيسية (مثلاً: الدلتا)، وبعدين الفرعية تحتها (كفر الشيخ)، وبعدين المدن (دسوق، فوة، مطوبس، قلين)." />
         ) : (
           <div className="divide-y divide-gray-100 dark:divide-gray-800">

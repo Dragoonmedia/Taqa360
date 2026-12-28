@@ -6,12 +6,14 @@ const securityHeaders = [
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
   { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" },
   { key: "Permissions-Policy", value: "camera=(self), microphone=(), geolocation=()" },
-  // Restricts framing, plugins, <base> hijacking and cross-site form posts without touching scripts/styles
-  { key: "Content-Security-Policy", value: "frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'" },
+  // السكريبتات من نفس الموقع بس: أي ملف سكريبت من موقع تاني أو eval بيتمنع.
+  // 'unsafe-inline' لسه موجودة لأن Next بيكتب سكريبت جوه الصفحة. شيلها محتاج nonce مع كل فتحة صفحة (حمل زيادة على السيرفر).
+  { key: "Content-Security-Policy", value: `script-src 'self' 'unsafe-inline'${process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : ""}; worker-src 'self' blob:; frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'` },
 ];
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  turbopack: { resolveAlias: { "@aws-sdk/client-s3": "./src/lib/empty-module.ts" } },
   async headers() {
     return [
       { source: "/(.*)", headers: securityHeaders },

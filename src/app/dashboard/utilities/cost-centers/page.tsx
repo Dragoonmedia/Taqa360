@@ -6,6 +6,8 @@ import { canWrite } from "@/lib/permissions";
 import ExportExcelButton from "@/components/ExportExcelButton";
 import { Card, PageTitle, Dialog, Field, inputCls, btnPrimary, btnSoft, send, Loading, Empty, fmt, useData } from "@/components/utilities/ui";
 import { useAreaOptions, useCenters, type CenterRow } from "@/components/utilities/useLookups";
+import { askConfirm, notify } from "@/lib/notify";
+import LoadError from "@/components/ui/LoadError";
 
 interface Fund { id: number; cost_center_id: number; fund_date: string | null; amount: number; reference: string | null; notes: string | null; created_by: string | null }
 
@@ -19,20 +21,20 @@ export default function CostCentersPage() {
   const [saving, setSaving] = useState(false);
 
   const save = async () => {
-    if (!form.name?.trim()) return alert("اسم المركز مطلوب");
+    if (!form.name?.trim()) return notify("اسم المركز مطلوب");
     setSaving(true);
     try {
       await send("/api/utilities/cost-centers", form.id ? "PUT" : "POST", { ...form, area_id: form.area_id || null });
       setForm(null);
       reload();
-    } catch (e: any) { alert(e.message); } finally { setSaving(false); }
+    } catch (e: any) { notify(e.message); } finally { setSaving(false); }
   };
   const remove = async (c: CenterRow) => {
-    if (!confirm(`حذف مركز "${c.name}"؟`)) return;
-    try { await send(`/api/utilities/cost-centers?id=${c.id}`, "DELETE"); reload(); } catch (e: any) { alert(e.message); }
+    if (!(await askConfirm(`حذف مركز "${c.name}"؟`))) return;
+    try { await send(`/api/utilities/cost-centers?id=${c.id}`, "DELETE"); reload(); } catch (e: any) { notify(e.message); }
   };
   const toggle = async (c: CenterRow) => {
-    try { await send("/api/utilities/cost-centers", "PUT", { id: c.id, is_active: !c.is_active }); reload(); } catch (e: any) { alert(e.message); }
+    try { await send("/api/utilities/cost-centers", "PUT", { id: c.id, is_active: !c.is_active }); reload(); } catch (e: any) { notify(e.message); }
   };
 
   const totals = centers.reduce((t, c) => ({ funds: t.funds + c.funds_total, pending: t.pending + c.pending_total, cash: t.cash + c.cash_in_hand }), { funds: 0, pending: 0, cash: 0 });
@@ -62,7 +64,7 @@ export default function CostCentersPage() {
       </div>
 
       <Card className="overflow-x-auto">
-        {loading ? <Loading /> : error ? <Empty text={error} /> : centers.length === 0 ? <Empty text="ضيف مراكز التكلفة الأول، وبعدين حمّل عليها النقدية." /> : (
+        {loading ? <Loading /> : error ? <LoadError message={error} onRetry={reload} /> : centers.length === 0 ? <Empty text="ضيف مراكز التكلفة الأول، وبعدين حمّل عليها النقدية." /> : (
           <table className="w-full text-right text-xs">
             <thead className="bg-blue-950 text-white font-black">
               <tr>{["المركز", "المنطقة", "النقدية المحمّلة", "تحت الاستعاضة", "في اليد", "إجمالي المصروف", "استعاضات", ""].map((h) => <th key={h} className="py-3 px-3 whitespace-nowrap">{h}</th>)}</tr>
@@ -115,7 +117,7 @@ export default function CostCentersPage() {
 }
 
 function FundsDialog({ center, writable, onClose }: { center: CenterRow; writable: boolean; onClose: () => void }) {
-  const { data: funds, loading, reload } = useData<Fund[]>(`/api/utilities/cash-funds?cost_center_id=${center.id}`, []);
+  const { data: funds, loading, error, reload } = useData<Fund[]>(`/api/utilities/cash-funds?cost_center_id=${center.id}`, []);
   const [f, setF] = useState({ amount: "", fund_date: new Date().toISOString().slice(0, 10), reference: "", notes: "" });
   const [saving, setSaving] = useState(false);
   const add = async () => {
@@ -124,11 +126,11 @@ function FundsDialog({ center, writable, onClose }: { center: CenterRow; writabl
       await send("/api/utilities/cash-funds", "POST", { ...f, cost_center_id: center.id });
       setF({ ...f, amount: "", reference: "", notes: "" });
       reload();
-    } catch (e: any) { alert(e.message); } finally { setSaving(false); }
+    } catch (e: any) { notify(e.message); } finally { setSaving(false); }
   };
   const remove = async (id: number) => {
-    if (!confirm("حذف قيد النقدية ده؟")) return;
-    try { await send(`/api/utilities/cash-funds?id=${id}`, "DELETE"); reload(); } catch (e: any) { alert(e.message); }
+    if (!(await askConfirm("حذف قيد النقدية ده؟"))) return;
+    try { await send(`/api/utilities/cash-funds?id=${id}`, "DELETE"); reload(); } catch (e: any) { notify(e.message); }
   };
   const total = funds.reduce((s, x) => s + x.amount, 0);
   return (
@@ -143,7 +145,7 @@ function FundsDialog({ center, writable, onClose }: { center: CenterRow; writabl
             <button className={btnPrimary} disabled={saving || !f.amount} onClick={add}><Plus size={15} /> إضافة</button>
           </div>
         )}
-        {loading ? <Loading /> : funds.length === 0 ? <Empty text="مفيش نقدية محمّلة على المركز ده" /> : (
+        {loading ? <Loading /> : error ? <LoadError message={error} onRetry={reload} /> : funds.length === 0 ? <Empty text="مفيش نقدية محمّلة على المركز ده" /> : (
           <table className="w-full text-right text-xs">
             <thead className="bg-gray-100 dark:bg-gray-800 font-black"><tr>{["التاريخ", "المبلغ", "المرجع", "ملاحظات", "بواسطة", ""].map((h) => <th key={h} className="py-2 px-2">{h}</th>)}</tr></thead>
             <tbody className="divide-y divide-gray-100 dark:divide-gray-800">

@@ -3,6 +3,8 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Building2, Car, Map, EyeOff } from "lucide-react";
 import { PAGES, SECTION_LABELS, ALL_SECTIONS, type Section } from "@/lib/sections";
+import { errorText, getList } from "@/lib/api";
+import { notify } from "@/lib/notify";
 
 export interface AccessValue {
   sections: Section[] | null; // null = الكل
@@ -39,10 +41,9 @@ export default function UserAccessEditor({ value, onChange }: { value: AccessVal
   const [areas, setAreas] = useState<Area[]>([]);
 
   useEffect(() => {
-    fetch("/api/utilities/areas")
-      .then((r) => (r.ok ? r.json() : []))
-      .then((d) => setAreas(Array.isArray(d) ? d : []))
-      .catch(() => setAreas([]));
+    getList("/api/utilities/areas")
+      .then(setAreas)
+      .catch((e) => notify(`قايمة المناطق ماحمّلتش: ${errorText(e)}`));
   }, []);
 
   const sections = value.sections ?? ALL_SECTIONS;

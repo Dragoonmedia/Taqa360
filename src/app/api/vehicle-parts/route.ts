@@ -3,6 +3,7 @@ import { db } from "@/db";
 import { sql } from "drizzle-orm";
 import { verifyToken, revalidateSession } from "@/lib/auth";
 import { tenantClause, tenantOf, requireWrite, requireSection, requirePage } from "@/lib/guard";
+import { listFault } from "@/lib/list-fault";
 
 export const dynamic = 'force-dynamic';
 
@@ -49,8 +50,7 @@ export async function GET(req: NextRequest) {
 
     return NextResponse.json(formatted);
   } catch (error) {
-    console.error("GET Inspection Error:", error);
-    return NextResponse.json([], { status: 200 });
+    return listFault("/api/vehicle-parts", error, "تعذر تحميل تقارير الفحص");
   }
 }
 
@@ -117,7 +117,9 @@ export async function POST(req: NextRequest) {
           SET current_km = GREATEST(COALESCE(current_km, 0), ${odometer})
           WHERE id = ${vehicleId} AND ${tenantClause(user)}
         `);
-      } catch {}
+      } catch (e) {
+        console.error("vehicle-parts: vehicle km update failed:", e);
+      }
     }
 
     return NextResponse.json({ success: true, data: newRow }, { status: 201 });

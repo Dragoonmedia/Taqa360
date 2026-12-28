@@ -20,6 +20,8 @@ import {
   DollarSign
 } from "lucide-react";
 import { AreaChart, Area, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from "recharts";
+import LoadError from "@/components/ui/LoadError";
+import { errorText, getJson, getList } from "@/lib/api";
 
 const sparklineData = [
   { value: 18 }, { value: 32 }, { value: 24 }, { value: 48 }, 
@@ -32,24 +34,9 @@ const safeNum = (val: any): number => {
   return isNaN(num) ? 0 : num;
 };
 
-async function safeFetchArray(url: string): Promise<any[]> {
-  try {
-    const res = await fetch(url, { cache: "no-store" });
-    if (!res.ok) return [];
-    const data = await res.json();
-    if (Array.isArray(data)) return data;
-    if (data && Array.isArray(data.data)) return data.data;
-    if (data && Array.isArray(data.vehicles)) return data.vehicles;
-    if (data && Array.isArray(data.records)) return data.records;
-    if (data && Array.isArray(data.rows)) return data.rows;
-    return [];
-  } catch {
-    return [];
-  }
-}
-
 export default function DashboardPage() {
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
   const [mounted, setMounted] = useState(false);
   
   const [vehicles, setVehicles] = useState<any[]>([]);
@@ -65,14 +52,15 @@ export default function DashboardPage() {
 
   const fetchAllDashboardData = useCallback(async () => {
     setLoading(true);
+    setLoadError("");
     try {
       const [vehData, woData, fuelData, oilData, tireData, dashData] = await Promise.all([
-        safeFetchArray("/api/vehicles"),
-        safeFetchArray("/api/work-orders"),
-        safeFetchArray("/api/fuel"),
-        safeFetchArray("/api/oil-changes"),
-        safeFetchArray("/api/tires"),
-        fetch("/api/dashboard", { cache: "no-store" }).then(r => r.ok ? r.json() : {}).catch(() => ({}))
+        getList("/api/vehicles"),
+        getList("/api/work-orders"),
+        getList("/api/fuel"),
+        getList("/api/oil-changes"),
+        getList("/api/tires"),
+        getJson("/api/dashboard")
       ]);
 
       setVehicles(vehData);
@@ -82,7 +70,7 @@ export default function DashboardPage() {
       setTires(tireData);
       setDashboardData(dashData);
     } catch (error) {
-      console.error("Dashboard Data Sync Error:", error);
+      setLoadError(errorText(error));
     } finally {
       setLoading(false);
     }
@@ -183,8 +171,11 @@ export default function DashboardPage() {
     );
   }
 
+  if (loadError && vehicles.length === 0) return <LoadError message={loadError} onRetry={fetchAllDashboardData} />;
+
   return (
     <div className="w-full space-y-8 fade-in" dir="rtl">
+      <LoadError message={loadError} onRetry={fetchAllDashboardData} />
       {/* ── رأس الصفحة ── */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 bg-gradient-to-r from-[#0B1325] to-[#1E3A8A] p-6 rounded-2xl shadow-lg border border-blue-900/50 pb-6">
         <div>

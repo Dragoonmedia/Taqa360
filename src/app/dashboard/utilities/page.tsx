@@ -4,12 +4,13 @@ import Link from "next/link";
 import { PieChart, AlertTriangle, Info, AlertOctagon, Building2, Gauge, FileSpreadsheet, HardDrive, Receipt } from "lucide-react";
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from "recharts";
 import { Card, PageTitle, inputAuto, Loading, Empty, fmt, useData } from "@/components/utilities/ui";
+import LoadError from "@/components/ui/LoadError";
 
 const MONTHS = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"];
 
 export default function UtilitiesOverview() {
   const [year, setYear] = useState(String(new Date().getFullYear()));
-  const { data: d, loading, error } = useData<any>(`/api/utilities/overview?year=${year}`, null);
+  const { data: d, loading, error, reload } = useData<any>(`/api/utilities/overview?year=${year}`, null);
   const years = Array.from({ length: 8 }, (_, i) => String(new Date().getFullYear() - i));
 
   const monthly = MONTHS.map((m, i) => ({ month: m, total: d?.byMonth?.find((x: any) => x.month === i + 1)?.total || 0 }));
@@ -23,7 +24,7 @@ export default function UtilitiesOverview() {
         </select>
       </PageTitle>
 
-      {loading && !d ? <Loading /> : error ? <Card><Empty text={error} /></Card> : d && (
+      {loading && !d ? <Loading /> : error ? <LoadError message={error} onRetry={reload} /> : d && (
         <>
           <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
             {[

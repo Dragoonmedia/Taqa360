@@ -2,6 +2,7 @@
 // مكوّنات مشتركة لصفحات المرافق
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Loader2, Paperclip, Trash2, Upload, X, FileText, ExternalLink } from "lucide-react";
+import { askConfirm } from "@/lib/notify";
 
 export const inputCls =
   "w-full border border-gray-200 dark:border-gray-700 rounded-xl px-3 py-2 text-sm bg-gray-50 dark:bg-gray-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-sky-500";
@@ -104,7 +105,7 @@ export function useData<T>(url: string | null, initial: T) {
         setData(initialRef.current);
       } else setData(d as T);
     } catch {
-      setError("خطأ اتصال");
+      setError("مفيش اتصال بالسيرفر. راجع النت وجرّب تاني");
     } finally {
       setLoading(false);
     }
@@ -196,7 +197,7 @@ export function Attachments({ entityType, entityId, canWrite, onCount }: { entit
       setFiles(d.files || []);
       setReady(Boolean(d.storageReady));
       onCount?.((d.files || []).length);
-    }
+    } else setMsg(d.error || "تعذر تحميل صور الفاتورة");
   }, [entityType, entityId, onCount]);
 
   useEffect(() => {
@@ -236,7 +237,7 @@ export function Attachments({ entityType, entityId, canWrite, onCount }: { entit
   };
 
   const remove = async (id: number) => {
-    if (!confirm("حذف الملف نهائياً؟")) return;
+    if (!(await askConfirm("حذف الملف نهائياً؟"))) return;
     try {
       await send(`/api/utilities/attachments/${id}`, "DELETE");
       await load();

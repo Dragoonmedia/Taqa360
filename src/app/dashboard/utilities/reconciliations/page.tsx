@@ -10,6 +10,8 @@ import {
 } from "@/components/utilities/ui";
 import ExpenseForm, { type ExpenseDraft } from "@/components/utilities/ExpenseForm";
 import { useCenters, useSites, useExpenseTypes } from "@/components/utilities/useLookups";
+import { askConfirm, notify } from "@/lib/notify";
+import LoadError from "@/components/ui/LoadError";
 
 interface Recon {
   id: number; cost_center_id: number; cost_center_name: string; recon_no: string | null; period_from: string | null; period_to: string | null;
@@ -34,14 +36,14 @@ function ReconciliationsInner() {
   const [saving, setSaving] = useState(false);
 
   const create = async () => {
-    if (!form.cost_center_id) return alert("اختار مركز التكلفة");
+    if (!form.cost_center_id) return notify("اختار مركز التكلفة");
     setSaving(true);
     try {
       const r = await send("/api/utilities/reconciliations", "POST", form);
       setForm(null);
       reload();
       setOpenId(r.id);
-    } catch (e: any) { alert(e.message); } finally { setSaving(false); }
+    } catch (e: any) { notify(e.message); } finally { setSaving(false); }
   };
 
   const excel = recons.map((r) => ({
@@ -74,7 +76,7 @@ function ReconciliationsInner() {
       </Card>
 
       <Card className="overflow-x-auto">
-        {loading ? <Loading /> : error ? <Empty text={error} /> : recons.length === 0 ? <Empty text="مفيش استعاضات بالفلتر ده" /> : (
+        {loading ? <Loading /> : error ? <LoadError message={error} onRetry={reload} /> : recons.length === 0 ? <Empty text="مفيش استعاضات بالفلتر ده" /> : (
           <table className="w-full text-right text-xs">
             <thead className="bg-blue-950 text-white font-black">
               <tr>{["رقم", "مركز التكلفة", "الفترة", "البنود", "الإجمالي", "خصم الضريبة", "الصافي", "النقدية في اليد", "الفرق", "الحالة", ""].map((h) => <th key={h} className="py-3 px-3 whitespace-nowrap">{h}</th>)}</tr>
@@ -137,24 +139,24 @@ function ReconDetail({ id, writable, onClose }: { id: number; writable: boolean;
 
   const setStatus = async (status: string) => {
     const label = RECON_STATUS[status]?.label;
-    if (!confirm(`تغيير الحالة إلى "${label}"؟${status === "reimbursed" ? "\nالاستعاضة هتتقفل ومش هينفع تعدّل بنودها." : ""}`)) return;
-    try { await send(`/api/utilities/reconciliations/${id}`, "PUT", { status }); reload(); } catch (e: any) { alert(e.message); }
+    if (!(await askConfirm(`تغيير الحالة إلى "${label}"؟${status === "reimbursed" ? "\nالاستعاضة هتتقفل ومش هينفع تعدّل بنودها." : ""}`))) return;
+    try { await send(`/api/utilities/reconciliations/${id}`, "PUT", { status }); reload(); } catch (e: any) { notify(e.message); }
   };
   const saveHead = async () => {
-    try { await send(`/api/utilities/reconciliations/${id}`, "PUT", head); setHead(null); reload(); } catch (e: any) { alert(e.message); }
+    try { await send(`/api/utilities/reconciliations/${id}`, "PUT", head); setHead(null); reload(); } catch (e: any) { notify(e.message); }
   };
   const removeRecon = async () => {
-    if (!confirm("حذف الاستعاضة بكل بنودها وصورها نهائياً؟")) return;
-    try { await send(`/api/utilities/reconciliations/${id}`, "DELETE"); onClose(); } catch (e: any) { alert(e.message); }
+    if (!(await askConfirm("حذف الاستعاضة بكل بنودها وصورها نهائياً؟"))) return;
+    try { await send(`/api/utilities/reconciliations/${id}`, "DELETE"); onClose(); } catch (e: any) { notify(e.message); }
   };
   const removeLine = async (lineId: number) => {
-    if (!confirm("حذف البند؟")) return;
-    try { await send(`/api/utilities/expenses?id=${lineId}`, "DELETE"); reload(); } catch (e: any) { alert(e.message); }
+    if (!(await askConfirm("حذف البند؟"))) return;
+    try { await send(`/api/utilities/expenses?id=${lineId}`, "DELETE"); reload(); } catch (e: any) { notify(e.message); }
   };
 
   return (
     <Dialog open title={r ? `استعاضة رقم ${r.recon_no || r.id} — ${r.cost_center_name}` : "استعاضة"} onClose={onClose} wide>
-      {loading && !r ? <Loading /> : error ? <Empty text={error} /> : r && (
+      {loading && !r ? <Loading /> : error ? <LoadError message={error} onRetry={reload} /> : r && (
         <div className="space-y-4">
           <div className="flex flex-wrap items-center gap-2 justify-between">
             <div className="flex flex-wrap gap-2 text-xs font-bold">

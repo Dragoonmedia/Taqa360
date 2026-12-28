@@ -4,6 +4,9 @@ import { useApp } from "@/context/AppContext";
 import { SearchCheck, Plus, X, Save, Loader2, Car, Calendar, Search, Hash, Pencil, Trash2 } from "lucide-react";
 import ExportExcelButton from "@/components/ExportExcelButton";
 import FilterBar from "@/components/ui/FilterBar";
+import { askConfirm, notify } from "@/lib/notify";
+import LoadError from "@/components/ui/LoadError";
+import { errorText, getList } from "@/lib/api";
 
 const CONDITION_OPTIONS = [
   { value: "", label: "— اختر —" },
@@ -37,6 +40,7 @@ export default function VehicleInspectionPage() {
   const [data, setData] = useState<any[]>([]);
   const [vehicles, setVehicles] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
   const [modalOpen, setModalOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [isEdit, setIsEdit] = useState(false);
@@ -56,19 +60,17 @@ export default function VehicleInspectionPage() {
 
   const loadData = useCallback(async () => {
     setLoading(true);
+    setLoadError("");
     try {
       const params = new URLSearchParams();
       if (dateFrom) params.set("from", dateFrom);
       if (dateTo) params.set("to", dateTo);
-      let res = await fetch(`/api/vehicle-inspections?${params}`);
-      if (!res.ok) res = await fetch(`/api/vehicle-parts?${params}`);
-      const d = await res.json();
-      setData(Array.isArray(d) ? d : []);
-    } catch (e) { console.error(e); } finally { setLoading(false); }
+      setData(await getList(`/api/vehicle-inspections?${params}`));
+    } catch (e) { setLoadError(errorText(e)); } finally { setLoading(false); }
   }, [dateFrom, dateTo]);
 
   useEffect(() => { loadData(); }, [loadData]);
-  useEffect(() => { fetch("/api/vehicles").then(r => r.json()).then(d => setVehicles(Array.isArray(d) ? d : [])); }, []);
+  useEffect(() => { getList("/api/vehicles").then(setVehicles).catch((e) => setLoadError(errorText(e))); }, []);
 
   const filteredData = data.filter(r => {
     const plate = r.plate_number || r.plateNumber || "";
@@ -143,11 +145,11 @@ export default function VehicleInspectionPage() {
         setModalOpen(false);
         loadData();
       } else {
-        alert(resData.error || resData.message || "حدث خطأ أثناء حفظ التقرير");
+        notify(resData.error || resData.message || "حدث خطأ أثناء حفظ التقرير");
       }
     } catch (err) {
       console.error(err);
-      alert("خطأ في الاتصال بالخادم.");
+      notify("خطأ في الاتصال بالخادم.");
     } finally {
       setSaving(false);
     }
@@ -155,7 +157,7 @@ export default function VehicleInspectionPage() {
 
   // ✅ دالة الحذف المحدثة مع تحديث الجدول فوراً
   const handleDelete = async (id: number) => {
-    if (!confirm("⚠️ هل أنت متأكد من حذف تقرير الفحص هذا نهائياً؟")) return;
+    if (!(await askConfirm("⚠️ هل أنت متأكد من حذف تقرير الفحص هذا نهائياً؟"))) return;
     try {
       let res = await fetch(`/api/vehicle-inspections/${id}`, { method: "DELETE" });
       if (!res.ok) res = await fetch(`/api/vehicle-parts/${id}`, { method: "DELETE" });
@@ -165,10 +167,10 @@ export default function VehicleInspectionPage() {
         loadData();
       } else {
         const errData = await res.json().catch(() => ({}));
-        alert(errData.error || "تعذر حذف تقرير الفحص.");
+        notify(errData.error || "تعذر حذف تقرير الفحص.");
       }
     } catch (err) {
-      alert("خطأ في الاتصال بالخادم.");
+      notify("خطأ في الاتصال بالخادم.");
     }
   };
 
@@ -213,8 +215,11 @@ export default function VehicleInspectionPage() {
     "الفاحص": r.inspector_name || r.inspectorName || "",
   }));
 
+  if (loadError && data.length === 0) return <LoadError message={loadError} onRetry={loadData} />;
+
   return (
     <div className="w-full space-y-6" dir="rtl">
+      <LoadError message={loadError} onRetry={loadData} />
       
       {/* ── رأس الصفحة ── */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white dark:bg-gray-900 p-6 rounded-2xl shadow-sm border border-gray-200 dark:border-gray-800">

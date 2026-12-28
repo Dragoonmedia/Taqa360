@@ -17,6 +17,9 @@ import {
   CheckCircle2, 
   ImageIcon 
 } from "lucide-react";
+import { askConfirm, notify } from "@/lib/notify";
+import LoadError from "@/components/ui/LoadError";
+import { deleteAt, errorText, getList } from "@/lib/api";
 
 const safeNum = (val: any) => { 
   if (val === null || val === undefined) return 0;
@@ -117,6 +120,7 @@ export default function FuelPage() {
   const [data, setData] = useState<any[]>([]);
   const [vehicles, setVehicles] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<any>({});
   const [isEdit, setIsEdit] = useState(false);
@@ -134,14 +138,12 @@ export default function FuelPage() {
 
   const load = useCallback(async () => {
     setLoading(true);
+    setLoadError("");
     try { 
-      const res = await fetch(`/api/fuel?_t=${Date.now()}`, { cache: "no-store" }); 
-      const d = await res.json(); 
-      const rawRows = Array.isArray(d) ? d : (d.data && Array.isArray(d.data) ? d.data : []);
-      setData(rawRows.map(normalizeRecord)); 
+      setData((await getList("/api/fuel")).map(normalizeRecord)); 
     } 
     catch (e) {
-      console.error("Error loading fuel data:", e);
+      setLoadError(errorText(e));
     } finally { 
       setLoading(false); 
     }
@@ -149,17 +151,15 @@ export default function FuelPage() {
 
   useEffect(() => { 
     load(); 
-    fetch("/api/vehicles")
-      .then(r => r.json())
-      .then(d => {
-        const raw = Array.isArray(d) ? d : [];
+    getList("/api/vehicles")
+      .then(raw => {
         setVehicles(raw.map((v: any) => ({
           ...v,
           plateNumber: v.plateNumber || v.plate_number || v.plate || "",
           driverName: v.driverName || v.driver_name || v.driver || "",
         })));
       })
-      .catch(() => {});
+      .catch((e) => setLoadError(errorText(e)));
   }, [load]);
 
   const filteredData = data.filter(r => {
@@ -187,7 +187,7 @@ export default function FuelPage() {
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    if (file.size > 2 * 1024 * 1024) { alert("الحد الأقصى 2 ميجابايت."); return; }
+    if (file.size > 2 * 1024 * 1024) { notify("الحد الأقصى 2 ميجابايت."); return; }
     const reader = new FileReader();
     reader.onload = (evt) => { 
       setEditing({ 
@@ -265,24 +265,27 @@ export default function FuelPage() {
         setModalOpen(false); 
         load(); 
       } else { 
-        alert("خطأ أثناء الحفظ"); 
+        notify("خطأ أثناء الحفظ"); 
       }
     } catch { 
-      alert("خطأ في الاتصال بالخادم"); 
+      notify("خطأ في الاتصال بالخادم"); 
     } finally { 
       setSaving(false); 
     }
   };
 
   const handleDelete = async (id: number) => { 
-    if (confirm("هل أنت متأكد من حذف هذا السجل؟")) { 
-      await fetch(`/api/fuel/${id}`, { method: "DELETE" }); 
+    if (await askConfirm("هل أنت متأكد من حذف هذا السجل؟")) { 
+      await deleteAt(`/api/fuel/${id}`); 
       load(); 
     } 
   };
 
+  if (loadError && data.length === 0) return <LoadError message={loadError} onRetry={load} />;
+
   return (
     <div className="w-full space-y-6" dir="rtl">
+      <LoadError message={loadError} onRetry={load} />
       
       <div className="flex flex-col md:flex-row justify-between gap-4 bg-white dark:bg-gray-900 p-5 rounded-2xl border border-gray-200 dark:border-gray-800 shadow-sm">
         <div className="flex items-center gap-3">

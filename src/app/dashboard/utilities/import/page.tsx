@@ -6,6 +6,8 @@ import { canWrite } from "@/lib/permissions";
 import { Card, PageTitle, Field, inputCls, btnPrimary, btnSoft, send, Empty, fmt, useData, RECON_STATUS, METER_TYPES, BILLING_TYPES } from "@/components/utilities/ui";
 import { useAreaOptions, useCenters, useSites, type SiteRow, type AreaRow } from "@/components/utilities/useLookups";
 import { readWorkbook, detectParts, sha256, normSite, norm, type ParsedPart } from "@/lib/utilities-import";
+import { askConfirm, notify } from "@/lib/notify";
+import LoadError from "@/components/ui/LoadError";
 
 interface Batch { id: number; kind: string; file_name: string | null; rows_count: number; summary: string | null; created_by: string | null; created_at: string; undone_at: string | null }
 const KIND_LABEL: Record<string, string> = { sites: "مواقع وعدادات", petty_cash: "استعاضة", alkawthar: "ملخص الكوثر" };
@@ -28,7 +30,7 @@ export default function ImportPage() {
   const { areas, options: areaOptions } = useAreaOptions();
   const { data: sites, reload: reloadSites } = useSites();
   const { data: centers } = useCenters();
-  const { data: batches, reload: reloadBatches } = useData<Batch[]>("/api/utilities/import", []);
+  const { data: batches, error: batchesError, reload: reloadBatches } = useData<Batch[]>("/api/utilities/import", []);
   const [file, setFile] = useState<{ name: string; hash: string } | null>(null);
   const [parts, setParts] = useState<ParsedPart[]>([]);
   const [parsing, setParsing] = useState(false);
@@ -55,13 +57,13 @@ export default function ImportPage() {
   };
 
   const undo = async (b: Batch) => {
-    if (!confirm(`إلغاء الرفعة رقم ${b.id} (${b.summary || ""})؟\nكل البيانات اللي دخلت بيها هتتمسح.`)) return;
+    if (!(await askConfirm(`إلغاء الرفعة رقم ${b.id} (${b.summary || ""})؟\nكل البيانات اللي دخلت بيها هتتمسح.`))) return;
     try {
       const r = await send(`/api/utilities/import?id=${b.id}`, "DELETE");
-      alert(`اتلغت: ${r.removed.expenses} بند، ${r.removed.reconciliations} استعاضة، ${r.removed.sites} موقع، ${r.removed.meters} عداد`);
+      notify(`اتلغت: ${r.removed.expenses} بند، ${r.removed.reconciliations} استعاضة، ${r.removed.sites} موقع، ${r.removed.meters} عداد`, "success");
       reloadBatches();
       reloadSites();
-    } catch (e: any) { alert(e.message); }
+    } catch (e: any) { notify(e.message); }
   };
 
   return (
@@ -89,7 +91,7 @@ export default function ImportPage() {
 
       <Card className="p-4">
         <h3 className="font-black text-sm mb-3 flex items-center gap-2"><Clock size={16} /> سجل الاستيراد</h3>
-        {batches.length === 0 ? <Empty text="مفيش عمليات استيراد لسه" /> : (
+        {batchesError ? <LoadError message={batchesError} onRetry={reloadBatches} /> : batches.length === 0 ? <Empty text="مفيش عمليات استيراد لسه" /> : (
           <div className="overflow-x-auto">
             <table className="w-full text-right text-xs">
               <thead className="bg-gray-100 dark:bg-gray-800 font-black"><tr>{["#", "النوع", "الملف", "النتيجة", "بواسطة", "التاريخ", ""].map((h) => <th key={h} className="py-2 px-2">{h}</th>)}</tr></thead>
@@ -172,7 +174,7 @@ function PartCard({ part, file, areas, areaOptions, sites, centers, onDone }: {
       const res = await fetch("/api/utilities/import", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
       const d = await res.json().catch(() => ({}));
       if (res.status === 409 && d.duplicate) {
-        if (confirm(`${d.error} (رفعة رقم ${d.batchId}).\nتستورده تاني برضه؟ (البنود المكررة في الكوثر والاستعاضة بنفس الرقم هتتخطى)`)) return doImport(true);
+        if (await askConfirm(`${d.error} (رفعة رقم ${d.batchId}).\nتستورده تاني برضه؟ (البنود المكررة في الكوثر والاستعاضة بنفس الرقم هتتخطى)`)) return doImport(true);
         return;
       }
       if (!res.ok) throw new Error(d.error || "فشل الاستيراد");

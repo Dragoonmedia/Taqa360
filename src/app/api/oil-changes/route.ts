@@ -54,7 +54,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json(rows);
   } catch (error: any) {
     console.error("GET oil-changes error:", error);
-    return NextResponse.json({ error: "API Error" }, { status: 500 });
+    return NextResponse.json({ error: "تعذر تحميل غيارات الزيت" }, { status: 500 });
   }
 }
 
@@ -154,6 +154,6 @@ export async function PUT(req: NextRequest) {
     return NextResponse.json({ success: true });
   } catch (error: any) {
     console.error("PUT oil-changes error:", error);
-    return NextResponse.json({ error: "Failed to update" }, { status: 500 });
+    return NextResponse.json({ error: "فشل التعديل" }, { status: 500 });
   }
 }

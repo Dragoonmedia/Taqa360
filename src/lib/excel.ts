@@ -1,11 +1,12 @@
 import ExcelJS from "exceljs";
 import { saveAs } from "file-saver";
 import * as XLSX from "xlsx";
+import { notify } from "@/lib/notify";
 
 // ── 1. دالة تصدير الإكسيل (منسقة وملونة) ──
 export const exportToExcel = async (data: any[], fileName: string) => {
   if (!data || data.length === 0) {
-    alert("لا توجد بيانات لتصديرها");
+    notify("لا توجد بيانات لتصديرها");
     return;
   }
 

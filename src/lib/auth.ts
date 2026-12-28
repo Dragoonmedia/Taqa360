@@ -84,7 +84,8 @@ export async function revalidateSession(payload: JWTPayload | null): Promise<JWT
       fresh = rows[0] ?? null;
       if (sessionCache.size > 1000) sessionCache.clear();
       sessionCache.set(payload.userId, { exp: now + SESSION_TTL_MS, data: fresh });
-    } catch {
+    } catch (e) {
+      console.error("session check:", e);
       return payload;
     }
   }

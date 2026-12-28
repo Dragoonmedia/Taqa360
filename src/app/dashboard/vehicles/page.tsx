@@ -21,6 +21,9 @@ import {
   ChevronLeft,
   ChevronRight
 } from "lucide-react";
+import { askConfirm, notify } from "@/lib/notify";
+import LoadError from "@/components/ui/LoadError";
+import { errorText, getList } from "@/lib/api";
 
 interface Vehicle {
   id: number;
@@ -170,6 +173,7 @@ export default function VehiclesManagementPage() {
   const { user } = useApp();
   const [activeTab, setActiveTab] = useState<"vehicles" | "personnel">("vehicles");
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
   const [saving, setSaving] = useState(false);
 
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
@@ -227,43 +231,34 @@ export default function VehiclesManagementPage() {
 
   const loadData = useCallback(async () => {
     setLoading(true);
+    setLoadError("");
     try {
-      const [vehRes, staffRes] = await Promise.all([
-        fetch("/api/vehicles").catch(() => null),
-        fetch("/api/drivers").catch(() => null)
-      ]);
+      const [vehRows, staffRows] = await Promise.all([getList("/api/vehicles"), getList("/api/drivers")]);
 
-      if (vehRes && vehRes.ok) {
-        const d = await vehRes.json();
-        const list = (Array.isArray(d) ? d : d.data || []).map((v: any) => {
-          const rawSap = v.sapNumber ?? v.sap_number ?? v.sap ?? v.sap_code ?? "";
-          return {
-            ...v,
-            plateNumber: v.plateNumber || v.plate_number || "",
-            sapNumber: rawSap !== null && rawSap !== undefined && String(rawSap).trim() !== "" ? String(rawSap).trim() : "",
-            chassisNumber: v.chassisNumber || v.chassis_number || "",
-            company: v.company || "ترانس جاس",
-            model: v.model || v.make || "",
-            year: v.year || "",
-            governorate: v.governorate || "كفر الشيخ",
-            region: v.region || "",
-            department: v.department || "تشغيل وصيانة",
-            fuelType: v.fuelType || v.fuel_type || "سولار و غاز طبيعى",
-            driverName: v.driverName || v.driver_name || "",
-            licenseExpiry: normalizeDate(v.licenseExpiry || v.license_expiry),
-            status: v.status || "تعمل",
-            notes: v.notes || ""
-          };
-        });
-        setVehicles(list);
-      }
-
-      if (staffRes && staffRes.ok) {
-        const sd = await staffRes.json();
-        setPersonnelList(Array.isArray(sd) ? sd : sd.data || []);
-      }
+      const list = vehRows.map((v: any) => {
+        const rawSap = v.sapNumber ?? v.sap_number ?? v.sap ?? v.sap_code ?? "";
+        return {
+          ...v,
+          plateNumber: v.plateNumber || v.plate_number || "",
+          sapNumber: rawSap !== null && rawSap !== undefined && String(rawSap).trim() !== "" ? String(rawSap).trim() : "",
+          chassisNumber: v.chassisNumber || v.chassis_number || "",
+          company: v.company || "ترانس جاس",
+          model: v.model || v.make || "",
+          year: v.year || "",
+          governorate: v.governorate || "كفر الشيخ",
+          region: v.region || "",
+          department: v.department || "تشغيل وصيانة",
+          fuelType: v.fuelType || v.fuel_type || "سولار و غاز طبيعى",
+          driverName: v.driverName || v.driver_name || "",
+          licenseExpiry: normalizeDate(v.licenseExpiry || v.license_expiry),
+          status: v.status || "تعمل",
+          notes: v.notes || ""
+        };
+      });
+      setVehicles(list);
+      setPersonnelList(staffRows);
     } catch (err) {
-      console.error("Error loading vehicles:", err);
+      setLoadError(errorText(err));
     } finally {
       setLoading(false);
     }
@@ -333,6 +328,7 @@ export default function VehiclesManagementPage() {
     try {
       let updatedCount = 0;
       let addedCount = 0;
+      let failed = 0;
 
       for (const r of importedRows) {
         const plate = extractField(r, ["لوح", "plate", "عرب"]);
@@ -372,27 +368,28 @@ export default function VehiclesManagementPage() {
         );
 
         if (existing) {
-          await fetch(`/api/vehicles/${existing.id}`, {
+          const res = await fetch(`/api/vehicles/${existing.id}`, {
             method: "PUT",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ ...payload, id: existing.id })
           });
-          updatedCount++;
+          if (res.ok) updatedCount++; else failed++;
         } else {
-          await fetch("/api/vehicles", {
+          const res = await fetch("/api/vehicles", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(payload)
           });
-          addedCount++;
+          if (res.ok) addedCount++; else failed++;
         }
       }
 
-      alert(`تمت قراءة الشيت وتحديث البيانات بنجاح:\n- تم تحديث: ${updatedCount} سيارة\n- تم تسجيل: ${addedCount} سيارة جديدة`);
+      if (failed) notify(`${failed} سطر ماتسجلوش. راجع الشيت وجرّب الناقص تاني.\n- تم تحديث: ${updatedCount} سيارة\n- تم تسجيل: ${addedCount} سيارة جديدة`);
+      else notify(`تمت قراءة الشيت وتحديث البيانات بنجاح:\n- تم تحديث: ${updatedCount} سيارة\n- تم تسجيل: ${addedCount} سيارة جديدة`, "success");
       loadData();
     } catch (err) {
       console.error("Import error:", err);
-      alert("حدث خطأ أثناء معالجة الشيت.");
+      notify("حدث خطأ أثناء معالجة الشيت.");
     }
   };
 
@@ -452,31 +449,31 @@ export default function VehiclesManagementPage() {
       });
       const data = await res.json().catch(() => ({}));
       if (res.ok && data.success !== false) {
-        alert(isEditVehicle ? "تم تحديث بيانات السيارة بنجاح" : "تمت إضافة السيارة بنجاح");
+        notify(isEditVehicle ? "تم تحديث بيانات السيارة بنجاح" : "تمت إضافة السيارة بنجاح", "success");
         setVehicleModalOpen(false);
         loadData();
       } else {
-        alert(data.error || "حدث خطأ أثناء حفظ السيارة");
+        notify(data.error || "حدث خطأ أثناء حفظ السيارة");
       }
     } catch {
-      alert("تعذر الاتصال بالخادم.");
+      notify("تعذر الاتصال بالخادم.");
     } finally {
       setSaving(false);
     }
   };
 
   const handleDeleteVehicle = async (id: number) => {
-    if (!confirm("هل أنت متأكد من حذف هذه السيارة؟")) return;
+    if (!(await askConfirm("هل أنت متأكد من حذف هذه السيارة؟"))) return;
     try {
       const res = await fetch(`/api/vehicles/${id}`, { method: "DELETE" });
       if (res.ok) {
         setVehicles((prev) => prev.filter((v) => v.id !== id));
-        alert("تم حذف السيارة بنجاح");
+        notify("تم حذف السيارة بنجاح", "success");
       } else {
-        alert("فشل حذف السيارة");
+        notify("فشل حذف السيارة");
       }
     } catch {
-      alert("تعذر الاتصال بالخادم");
+      notify("تعذر الاتصال بالخادم");
     }
   };
 
@@ -588,8 +585,11 @@ export default function VehiclesManagementPage() {
     }
   ];
 
+  if (loadError && vehicles.length === 0 && personnelList.length === 0) return <LoadError message={loadError} onRetry={loadData} />;
+
   return (
     <div className="w-full space-y-4" dir="rtl">
+      <LoadError message={loadError} onRetry={loadData} />
       {/* ── الرأس ── */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-white dark:bg-gray-900 p-5 rounded-2xl border border-gray-200 dark:border-gray-800 shadow-sm">
         <div className="flex items-center gap-3">

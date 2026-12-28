@@ -27,6 +27,7 @@ export async function PUT(req: NextRequest, context: { params: Promise<{ id: str
 
     return NextResponse.json({ success: true });
   } catch (error) {
+    console.error("/api/notifications/[id] error:", error);
     return NextResponse.json({ error: "فشل التحديث" }, { status: 500 });
   }
 }

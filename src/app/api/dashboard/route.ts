@@ -162,6 +162,6 @@ export async function GET(req: NextRequest) {
     });
   } catch (error: any) {
     console.error("Dashboard API Error:", error);
-    return NextResponse.json({ error: "API Error" }, { status: 500 });
+    return NextResponse.json({ error: "تعذر تحميل ملخص لوحة التحكم" }, { status: 500 });
   }
 }
